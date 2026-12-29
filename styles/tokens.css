@@ -1,0 +1,108 @@
+/* ==========================================================================
+   RiegoApp — Tokens de Diseño (Traducidos fielmente desde Stitch DESIGN.md)
+   Estándar Modern Web Guidance: color-scheme + light-dark() sin FOUC
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* Sincronización declarativa con <meta name="color-scheme"> */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Identidad y Superficies Tonales (Campo Solar Claro vs. Estudio GIS Oscuro) */
+  --primary: light-dark(#005444, #83D6BF);
+  --on-primary: light-dark(#FFFFFF, #00382D);
+  --primary-container: light-dark(#0B6E5B, #0B6E5B);
+  --on-primary-container: light-dark(#9AEDD5, #9AEDD5);
+
+  --secondary: light-dark(#47645B, #ADCDC2);
+  --on-secondary: light-dark(#FFFFFF, #18362E);
+  --secondary-container: light-dark(#C9EADE, #314F46);
+  --on-secondary-container: light-dark(#18362E, #C9EADE);
+
+  --tertiary: light-dark(#77362A, #FFB4A5);
+  --on-tertiary: light-dark(#FFFFFF, #571E13);
+  --tertiary-container: light-dark(#FFDAD2, #944D3F);
+  --on-tertiary-container: light-dark(#571E13, #FFD3CA);
+
+  --error: light-dark(#BA1A1A, #FFB4AB);
+  --on-error: light-dark(#FFFFFF, #690005);
+  --error-container: light-dark(#FFDAD6, #93000A);
+  --on-error-container: light-dark(#93000A, #FFDAD6);
+
+  /* Semántica Hidráulica Normada (ISO 14726 / ASABE / DESIGN.md) */
+  --hydraulic: light-dark(#0284C7, #38BDF8);
+  --on-hydraulic: light-dark(#FFFFFF, #062C43);
+  --hydraulic-container: light-dark(#E0F2FE, rgba(2, 132, 199, 0.24));
+  --on-hydraulic-container: light-dark(#075985, #BAE6FD);
+
+  --success: light-dark(#15803D, #34D399);
+  --on-success: light-dark(#FFFFFF, #052E16);
+  --success-container: light-dark(#DCFCE7, rgba(16, 185, 129, 0.2));
+  --on-success-container: light-dark(#14532D, #A7F3D0);
+
+  --warning: light-dark(#B45309, #FBBF24);
+  --on-warning: light-dark(#FFFFFF, #451A03);
+  --warning-container: light-dark(#FEF3C7, rgba(180, 83, 9, 0.28));
+  --on-warning-container: light-dark(#78350F, #FDE68A);
+
+  --rtk: #0E7490;
+  --on-rtk: #FFFFFF;
+
+  /* Capas de Superficie */
+  --background: light-dark(#F7FAF7, #101413);
+  --on-background: light-dark(#181C1B, #E0E3E0);
+  --surface: light-dark(#F7FAF7, #101413);
+  --surface-dim: light-dark(#D7DBD8, #0B0F0E);
+  --surface-bright: light-dark(#FFFFFF, #363A38);
+  --surface-lowest: light-dark(#FFFFFF, #0B0F0E);
+  --surface-low: light-dark(#F1F4F1, #181C1B);
+  --surface-container: light-dark(#EBEFEB, #1C201F);
+  --surface-high: light-dark(#E5E9E6, #272B29);
+  --surface-highest: light-dark(#E0E3E0, #313634);
+  --on-surface: light-dark(#181C1B, #E0E3E0);
+  --surface-variant: light-dark(#DAE5E0, #3E4945);
+  --on-surface-variant: light-dark(#3E4945, #BEC9C4);
+  --outline: light-dark(#6E7975, #88938E);
+  --outline-variant: light-dark(#BEC9C4, #3E4945);
+
+  /* Colores Internos del Lienzo SVG Topográfico */
+  --map-bg: light-dark(#F4F7F5, #0B0F0E);
+  --map-grid: light-dark(#DAE5E0, #1C201F);
+  --map-contour: light-dark(#9FB0A8, #2F3633);
+  --map-contour-text: light-dark(#3E4945, #88938E);
+  --pipe-main: light-dark(#005444, #83D6BF);
+  --pipe-tertiary: light-dark(#0284C7, #38BDF8);
+  --pipe-fert: light-dark(#77362A, #FFB4A5);
+
+  /* Tipografía (DESIGN.md) */
+  --font-headline: "Red Hat Display", system-ui, -apple-system, sans-serif;
+  --font-body: "Radio Canada Big", system-ui, -apple-system, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Escala Base 4px / 8px */
+  --gutter-xs: 4px;
+  --gutter-sm: 8px;
+  --gutter-md: 12px;
+  --gutter-lg: 16px;
+  --gutter-xl: 24px;
+  --section: 32px;
+
+  /* Radios Geométricos */
+  --radius-sm: 6px;
+  --radius-base: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Movimiento Técnico */
+  --dur-fast: 120ms;
+  --dur-enter: 220ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark";
+    } catch (e) {}
+  </script>
+  <title>RiegoApp — La Oficina en el Predio | Diseño Hidráulico EPANET 2.2</title>
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;600;700&family=Red+Hat+Display:wght@600;700&family=Source+Code+Pro:wght@500;600;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/app.css">
+</head>
+<body>
+  <div id="app-shell" class="app-shell" data-posture="auto">
+
+    <!-- CABECERA PRINCIPAL -->
+    <header class="top-header">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <span class="material-symbols-outlined">water_ec</span>
+        </div>
+        <div class="brand-titles">
+          <h1>
+            <span>RiegoApp</span>
+            <span id="brand-mode-tag" class="brand-tag">Campo Solar</span>
+            <span style="font-weight:400;font-size:13px;color:var(--on-surface-variant);">La Oficina en el Predio</span>
+          </h1>
+          <p class="brand-subtitle">Fundo San José · Cuartel Paltos 01 (3.42 ha · Cota 958.4 m)</p>
+        </div>
+      </div>
+
+      <div class="telemetry-bar">
+        <span role="status" class="badge-pill badge-rtk tabular-nums">
+          <span class="material-symbols-outlined" aria-hidden="true">satellite_alt</span>
+          <span>RTK ±1.8 cm</span>
+        </span>
+
+        <button id="sync-status-btn" type="button" class="badge-pill badge-sync" title="Inspeccionar cola Offline-First (Itinerancia)">
+          <span class="material-symbols-outlined" aria-hidden="true">cloud_done</span>
+          <span>Offline-First · Sincronizado</span>
+        </button>
+
+        <span role="status" class="badge-pill badge-climate tabular-nums">
+          <span class="material-symbols-outlined" style="color:var(--warning);" aria-hidden="true">wb_sunny</span>
+          <span id="climate-badge-text">Clima FAO-56: ETc 5.4 mm/día</span>
+        </span>
+
+        <button id="theme-toggle-btn" type="button" class="btn" aria-label="Cambiar entre Modo Campo Solar y Modo Estudio Oscuro">
+          <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+          <span>Modo Estudio Oscuro</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- BARRA DEL FLUJO INTUITIVO EN 4 PASOS + SELECTOR DE POSTURA -->
+    <div class="wizard-bar">
+      <div role="tablist" aria-label="Flujo guiado de diseño hidráulico" class="tablist-scroller">
+        <button role="tab" type="button" id="tab-1" data-step="step-1" aria-selected="false" tabindex="-1">1. Terreno 3D</button>
+        <button role="tab" type="button" id="tab-2" data-step="step-2" aria-selected="false" tabindex="-1">2. Cultivo y Emisor</button>
+        <button role="tab" type="button" id="tab-3" data-step="step-3" aria-selected="true" tabindex="0">3. Trazado de Red</button>
+        <button role="tab" type="button" id="tab-4" data-step="step-4" aria-selected="false" tabindex="-1">4. Simulación EPANET y BOM</button>
+      </div>
+
+      <div class="wizard-actions">
+        <div class="posture-Readout desktop-only-ctrl" role="group" aria-label="Vista de interfaz">
+          <button type="button" class="posture-btn" data-posture-target="auto" aria-pressed="true">Auto</button>
+          <button type="button" class="posture-btn" data-posture-target="mobile" aria-pressed="false">Móvil Campo</button>
+          <button type="button" class="posture-btn" data-posture-target="guided" aria-pressed="false">Asistente</button>
+          <button type="button" class="posture-btn" data-posture-target="studio" aria-pressed="false">GIS 3D Pro</button>
+        </div>
+
+        <button id="btn-run-epanet" type="button" class="btn btn-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+          <span>Simular EPANET 2.2</span>
+        </button>
+
+        <button id="btn-export-pdf-top" type="button" class="btn">
+          <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+          <span>Exportar Cotización PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ÁREA DE TRABAJO PRINCIPAL (3 COLUMNAS EN ESTUDIO / 2 EN GUIADO / 1 EN MÓVIL CAMPO) -->
+    <main class="workspace-grid">
+
+      <!-- COLUMNA IZQUIERDA: CAPAS GIS Y BLOQUES DE RIEGO -->
+      <aside id="gis-sidebar" class="surface-card gis-sidebar" aria-label="Capas GIS y bloques de riego">
+        <div>
+          <div class="section-hdr">
+            <h2>Capas GIS y Red</h2>
+          </div>
+          <ul class="layer-list">
+            <li>
+              <button type="button" class="layer-btn" data-layer-toggle="mainline" aria-pressed="true">
+                <span><span class="layer-dot" style="background:var(--pipe-main);"></span>Matriz PVC-O</span>
+                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="layer-btn" data-layer-toggle="tertiaries" aria-pressed="true">
+                <span><span class="layer-dot" style="background:var(--pipe-tertiary);"></span>Terciarias</span>
+                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="layer-btn" data-layer-toggle="fertigation" aria-pressed="true">
+                <span><span class="layer-dot" style="background:var(--pipe-fert);"></span>Fertirriego</span>
+                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="layer-btn" data-layer-toggle="contours" aria-pressed="true">
+                <span><span class="layer-dot" style="background:var(--outline);"></span>Curvas 0.5 m</span>
+                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="section-hdr">
+            <h2>Bloques de Riego</h2>
+          </div>
+          <div id="sidebar-block-list" class="block-list"></div>
+        </div>
+
+        <button id="btn-reset-demo" type="button" class="btn" style="width:100%;">
+          <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+          <span>Restaurar Caso Base</span>
+        </button>
+      </aside>
+
+      <!-- COLUMNA CENTRAL: PLANO VECTORIAL INTERACTIVO + KPIs + PERFIL PIEZOMÉTRICO -->
+      <div class="center-column">
+        <section class="surface-card map-card">
+          <div class="map-toolbar">
+            <div>
+              <strong style="font-size:15px;">Plano de Bloques y Curvas de Nivel</strong>
+              <div class="map-legend">
+                <span><span class="legend-line" style="background:var(--pipe-main);"></span>Matriz PVC-O</span>
+                <span><span class="legend-line" style="background:var(--pipe-tertiary);"></span>Terciarias</span>
+                <span><span class="legend-line" style="background:var(--pipe-fert);"></span>Fertirriego</span>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button id="btn-gps-capture" type="button" class="btn btn-tonal">
+                <span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>
+                <span>+ Capturar GPS</span>
+              </button>
+              <button id="btn-move-valve" type="button" class="btn btn-tonal">
+                <span class="material-symbols-outlined" aria-hidden="true">valve</span>
+                <span>Ubicar Válvula</span>
+              </button>
+              <button id="btn-toggle-layers-drawer" type="button" class="icon-btn" aria-label="Mostrar capas GIS" title="Capas GIS">
+                <span class="material-symbols-outlined" aria-hidden="true">layers</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="map-viewport">
+            <div id="map-mode-banner" class="map-mode-banner" hidden></div>
+            <svg id="parcel-svg" viewBox="0 0 680 410" role="img" aria-label="Mapa topográfico interactivo Cuartel Paltos 01"></svg>
+          </div>
+        </section>
+
+        <!-- STRIP DE 5 KPIS HIDRÁULICOS EN TIEMPO REAL -->
+        <section class="kpi-strip" aria-label="Indicadores hidráulicos EPANET 2.2">
+          <div class="kpi-tile">
+            <span class="kpi-label">Uniformidad</span>
+            <span id="kpi-eu" class="kpi-value is-good">EU 96.8%</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Presión Válvula V1</span>
+            <span id="kpi-pressure" class="kpi-value">15.2 m.c.a.</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Caudal Diseño</span>
+            <span id="kpi-flow" class="kpi-value">14.8 L/s</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Velocidad Matriz</span>
+            <span id="kpi-velocity" class="kpi-value">1.48 m/s</span>
+          </div>
+          <div id="kpi-hammer-card" class="kpi-tile kpi-hammer">
+            <span class="kpi-label">Transiente Joukowsky</span>
+            <span id="kpi-hammer-text" style="font-family:var(--font-mono);font-size:12px;font-weight:700;" class="tabular-nums">Golpe de Ariete ΔH: +8.4 m (OK)</span>
+          </div>
+        </section>
+
+        <!-- PERFIL PIEZOMÉTRICO LONGITUDINAL EN VIVO -->
+        <section class="surface-card card-pad piezometric-card">
+          <div class="section-hdr" style="margin-bottom:8px;">
+            <div>
+              <h2>Perfil Piezométrico Longitudinal (Matriz Principal)</h2>
+              <p class="section-sub">Cota Terreno (m.s.n.m.) vs. Línea de Energía Hidráulica Darcy-Weisbach (m.c.a.)</p>
+            </div>
+            <div class="map-legend">
+              <span style="color:var(--primary);"><span class="legend-line" style="background:var(--primary);"></span>Línea Piezométrica</span>
+              <span><span class="legend-line" style="background:var(--outline);"></span>Cota Terreno</span>
+            </div>
+          </div>
+          <div class="piezometric-svg-wrap">
+            <svg id="piezometric-svg" viewBox="0 0 765 168" width="100%" height="100%" role="img" aria-label="Gráfico de perfil piezométrico longitudinal"></svg>
+          </div>
+        </section>
+      </div>
+
+      <!-- COLUMNA DERECHA: CONFIGURACIÓN HIDRÁULICA INTERACTIVA + PRESUPUESTO BOM -->
+      <div class="right-panel">
+
+        <!-- Alerta Inteligente con Auto-Optimización en 1 clic -->
+        <div id="auto-optimize-box" class="surface-card card-pad" style="background:var(--warning-container);color:var(--on-warning-container);border-color:var(--warning);">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+            <div>
+              <strong style="display:block;font-size:13.5px;">Diagnóstico B-03: Alerta de Presión</strong>
+              <span style="font-size:12px;">La pendiente ascendente en B-03 reduce la presión bajo 12.2 m.c.a.</span>
+            </div>
+            <button id="btn-auto-optimize" type="button" class="btn btn-primary" style="flex-shrink:0;">
+              <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
+              <span>Auto-Optimizar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel Configuración Hidráulica -->
+        <section class="surface-card card-pad">
+          <div class="section-hdr" style="margin-bottom:6px;">
+            <div>
+              <h2>Configuración Hidráulica 2026</h2>
+              <p id="wizard-step-hint" class="section-sub"></p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div id="ctrl-box-pipe" class="control-box">
+              <label for="select-pipe">Tubería Matriz</label>
+              <select id="select-pipe" class="control-select"></select>
+              <span id="meta-pipe" class="control-meta tabular-nums"></span>
+            </div>
+
+            <div id="ctrl-box-emitter" class="control-box">
+              <label for="select-emitter">Emisor Agrícola</label>
+              <select id="select-emitter" class="control-select"></select>
+              <span id="meta-emitter" class="control-meta tabular-nums"></span>
+            </div>
+
+            <div id="ctrl-box-crop" class="control-box" style="grid-column: 1 / -1;">
+              <label for="select-crop">Cultivo &amp; Demanda FAO-56</label>
+              <select id="select-crop" class="control-select"></select>
+              <span id="meta-crop" class="control-meta tabular-nums"></span>
+            </div>
+
+            <div class="control-box">
+              <label for="range-temp">
+                <span>Temp. Agua</span>
+                <strong id="label-temp-val" class="tabular-nums" style="color:var(--on-surface);">16.5 °C</strong>
+              </label>
+              <input id="range-temp" type="range" min="5" max="38" step="0.5" value="16.5">
+              <span id="meta-viscosity" class="control-meta tabular-nums"></span>
+            </div>
+
+            <div id="ctrl-box-pump" class="control-box">
+              <label for="range-pump">
+                <span>Presión Cabezal</span>
+                <strong id="label-pump-val" class="tabular-nums" style="color:var(--on-surface);">22.4 m.c.a.</strong>
+              </label>
+              <input id="range-pump" type="range" min="14" max="36" step="0.2" value="22.4">
+              <span class="control-meta">Arrastra V1/V2 en el mapa</span>
+            </div>
+
+            <div class="control-box" style="grid-column: 1 / -1;flex-direction:row;align-items:center;justify-content:space-between;background:var(--secondary-container);color:var(--on-secondary-container);">
+              <div>
+                <strong style="font-size:13px;display:block;">Inyección de Fertirriego</strong>
+                <span id="label-fert-status" style="font-size:12px;">Venturi Activo (+3.5% ν)</span>
+              </div>
+              <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:inherit;">
+                <input id="check-fertigation" type="checkbox" checked style="width:18px;height:18px;">
+                <span>Activo</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tarjeta Resumen para Agricultor (BOM) -->
+        <article id="bom-card" class="surface-card card-pad">
+          <div class="section-hdr" style="margin-bottom:4px;">
+            <div>
+              <h2>Resumen para Agricultor</h2>
+              <p class="section-sub">Materiales calculados desde trazado GIS 3D</p>
+            </div>
+            <span id="bom-total-badge" style="font-family:var(--font-headline);font-weight:700;font-size:15.5px;color:var(--primary);" class="tabular-nums">Presupuesto BOM: $1,840 USD</span>
+          </div>
+
+          <div class="bom-list">
+            <div class="bom-row">
+              <span id="bom-row-pipe-name">Tubería PVC-O Clase 500 Ø90 (240 m)</span>
+              <span id="bom-row-pipe-cost" class="bom-price">$720 USD</span>
+            </div>
+            <div class="bom-row">
+              <span id="bom-row-lat-name">Lateral Gotero PC 3.6 L/h (5,700 m)</span>
+              <span id="bom-row-lat-cost" class="bom-price">$685 USD</span>
+            </div>
+            <div class="bom-row">
+              <span id="bom-row-valves-name">Válvulas Hidráulicas + Fitting + Venturi</span>
+              <span id="bom-row-valves-cost" class="bom-price">$435 USD</span>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <button id="btn-download-inp" type="button" class="btn" title="Descargar modelo compatible con US EPA EPANET 2.2">
+              <span class="material-symbols-outlined" aria-hidden="true">download</span>
+              <span>Modelo .INP</span>
+            </button>
+            <button id="btn-export-pdf-bom" type="button" class="btn btn-primary" style="flex:1;">
+              <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+              <span>Exportar Cotización PDF</span>
+            </button>
+          </div>
+        </article>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL NATIVO <dialog>: COTIZACIÓN EJECUTIVA & EXPORTACIONES -->
+  <dialog id="quote-dialog" closedby="any" aria-labelledby="quote-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-hdr">
+        <div>
+          <h1 id="quote-dialog-title">RiegoApp — Memoria Hidráulica y Cotización BOM</h1>
+          <p class="section-sub">Documento listo para firma en terreno o exportación técnica</p>
+        </div>
+        <form method="dialog" class="no-print">
+          <button type="submit" class="icon-btn" aria-label="Cerrar ventana" autofocus>✕</button>
+        </form>
+      </div>
+
+      <div id="quote-modal-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+
+      <div class="no-print" style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--outline-variant);">
+        <button id="btn-download-geojson" type="button" class="btn">
+          <span class="material-symbols-outlined" aria-hidden="true">map</span>
+          <span>Descargar GeoJSON GIS</span>
+        </button>
+        <button id="btn-print-quote" type="button" class="btn btn-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">print</span>
+          <span>Imprimir / Guardar PDF</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL NATIVO <dialog>: INSPECTOR DE ITINERANCIA OFFLINE-FIRST (OUTBOX) -->
+  <dialog id="outbox-dialog" closedby="any" aria-labelledby="outbox-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-hdr">
+        <div>
+          <h1 id="outbox-dialog-title">Itinerancia de Datos — Cola Offline-First (Outbox)</h1>
+          <p class="section-sub">Persistencia local en terreno sin señal 4G/5G y sincronización Delta con PostGIS</p>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="icon-btn" aria-label="Cerrar inspector" autofocus>✕</button>
+        </form>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--surface-low);padding:10px 12px;border-radius:10px;border:1px solid var(--outline-variant);">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+          <input id="check-simulate-offline" type="checkbox" style="width:18px;height:18px;">
+          <span>Simular Predio Rural Sin Cobertura (Modo Offline)</span>
+        </label>
+        <button id="btn-sync-now" type="button" class="btn btn-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">sync</span>
+          <span>Sincronizar Deltas Cloud</span>
+        </button>
+      </div>
+
+      <div style="max-height:260px;overflow-y:auto;border:1px solid var(--outline-variant);border-radius:8px;">
+        <table class="quote-table">
+          <thead>
+            <tr>
+              <th>Evento UUIDv7</th>
+              <th>Operación Registrada en Terreno</th>
+              <th>Estado Sync</th>
+            </tr>
+          </thead>
+          <tbody id="outbox-list-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

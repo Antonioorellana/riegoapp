@@ -1,0 +1,19 @@
+{
+  "name": "RiegoApp — La Oficina en el Predio",
+  "short_name": "RiegoApp",
+  "description": "Plataforma responsive y offline-first de diseño hidráulico de riego presurizado con motor EPANET 2.2 y Darcy-Weisbach.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7FAF7",
+  "theme_color": "#005444",
+  "lang": "es-CL",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
