@@ -1,5 +1,9 @@
 # RiegoApp — La Oficina en el Predio
 
+- **Producción Principal (Vercel Edge CDN):** https://riegoapp.vercel.app
+- **Espejo Secundario (GitHub Pages):** https://antonioorellana.github.io/riegoapp/
+- **Repositorio Fuente (CI/CD Conectado):** https://github.com/Antonioorellana/riegoapp
+
 Plataforma **Cloud & Mobile-First (PWA Responsive y Offline-First)** para el diseño, trazado geoespacial y simulación hidráulica de sistemas de riego agrícola presurizado. Desarrollada como proyecto de **Examen de Grado** para modernizar flujos legados de escritorio (tipo WCADI 2004 / AutoCAD R12) hacia estándares físicos, móviles y de experiencia de usuario de **2026**.
 
 ## Características Principales
