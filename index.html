@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <script>
     try {
@@ -19,21 +19,64 @@
   <link rel="stylesheet" href="./styles/app.css">
 </head>
 <body>
+  <!-- BARRA GLOBAL SIEMPRE VISIBLE: SELECTOR DE FORMATO (AUTO / MÓVIL / TABLET / PC) Y ACCESOS CRÍTICOS -->
+  <div class="global-format-bar" role="region" aria-label="Control de formato de pantalla y herramientas globales">
+    <div class="global-format-inner">
+      <div class="format-bar-left">
+        <div class="brand-mini">
+          <div class="brand-logo-sm" aria-hidden="true">
+            <span class="material-symbols-outlined">water_ec</span>
+          </div>
+          <strong>RiegoApp</strong>
+          <span id="brand-mode-tag" class="brand-tag">v2.1 CAD/GIS</span>
+        </div>
+
+        <div class="posture-Readout" role="group" aria-label="Formato de vista (Móvil, Tablet o PC)">
+          <span class="posture-label">Vista:</span>
+          <button type="button" class="posture-btn" data-posture-target="auto" aria-pressed="true" title="Adaptar automáticamente al tamaño de tu pantalla">Auto</button>
+          <button type="button" class="posture-btn" data-posture-target="mobile" aria-pressed="false" title="Vista Móvil de 1 columna">Móvil</button>
+          <button type="button" class="posture-btn" data-posture-target="tablet" aria-pressed="false" title="Vista Tablet de 2 columnas">Tablet</button>
+          <button type="button" class="posture-btn" data-posture-target="studio" aria-pressed="false" title="Vista PC Estudio completo de 3 columnas">PC</button>
+        </div>
+
+        <button id="btn-return-pc" type="button" class="btn btn-sm btn-return-pc" hidden title="Salir de la vista simulada y volver a pantalla completa">
+          <span class="material-symbols-outlined" aria-hidden="true">desktop_windows</span>
+          <span>Volver a PC / Auto</span>
+        </button>
+      </div>
+
+      <div class="format-bar-right">
+        <button id="btn-open-cad-top" type="button" class="btn btn-sm btn-cad">
+          <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+          <span>Abrir DWG / DXF</span>
+        </button>
+
+        <button id="btn-toggle-layers-top" type="button" class="btn btn-sm btn-tonal layers-drawer-trigger" aria-expanded="false" aria-controls="gis-sidebar">
+          <span class="material-symbols-outlined" aria-hidden="true">layers</span>
+          <span>Capas y Proyecto</span>
+        </button>
+
+        <button id="sync-status-btn" type="button" class="badge-pill badge-sync" title="Cola Offline-First">
+          <span class="material-symbols-outlined" aria-hidden="true">cloud_done</span>
+          <span>Sincronizado</span>
+        </button>
+
+        <button id="theme-toggle-btn" type="button" class="btn btn-sm" aria-label="Alternar tema claro u oscuro">
+          <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+          <span>Modo Oscuro</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="app-shell" class="app-shell" data-posture="auto">
 
-    <!-- CABECERA PRINCIPAL CON NOMBRE DE PROYECTO EDITABLE E IMPORTADOR CAD -->
+    <!-- CABECERA DE PROYECTO Y TELEMETRÍA -->
     <header class="top-header">
       <div class="brand-group">
-        <div class="brand-logo" aria-hidden="true">
-          <span class="material-symbols-outlined">water_ec</span>
-        </div>
         <div class="brand-titles">
-          <h1>
-            <span>RiegoApp</span>
-            <span id="brand-mode-tag" class="brand-tag">v2.0 CAD/GIS</span>
-          </h1>
           <div class="project-inline-meta">
-            <label for="input-project-name-top" style="font-weight:600;">Proyecto:</label>
+            <label for="input-project-name-top" style="font-weight:700;color:var(--on-surface);">Proyecto:</label>
             <input id="input-project-name-top" type="text" class="inline-project-input" value="Fundo San José · Cuartel Paltos 01" aria-label="Nombre editable del proyecto">
             <span id="header-area-summary" class="tabular-nums">(3.42 ha · Cota 956.8 m)</span>
           </div>
@@ -41,34 +84,43 @@
       </div>
 
       <div class="telemetry-bar">
-        <button id="btn-open-cad-top" type="button" class="btn btn-cad">
-          <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
-          <span>Abrir DWG / DXF / GIS</span>
-        </button>
-
         <span role="status" class="badge-pill badge-rtk tabular-nums">
           <span class="material-symbols-outlined" aria-hidden="true">satellite_alt</span>
           <span>RTK ±1.8 cm</span>
         </span>
 
-        <button id="sync-status-btn" type="button" class="badge-pill badge-sync" title="Cola Offline-First">
-          <span class="material-symbols-outlined" aria-hidden="true">cloud_done</span>
-          <span>Offline-First · Sincronizado</span>
-        </button>
-
         <span role="status" class="badge-pill badge-climate tabular-nums">
           <span class="material-symbols-outlined" style="color:var(--warning);" aria-hidden="true">wb_sunny</span>
           <span id="climate-badge-text">FAO-56: ETc 5.40 mm/día</span>
         </span>
-
-        <button id="theme-toggle-btn" type="button" class="btn" aria-label="Alternar tema claro u oscuro">
-          <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
-          <span>Modo Oscuro</span>
-        </button>
       </div>
     </header>
 
-    <!-- BARRA DE NAVEGACIÓN DE 4 ETAPAS + EXPORTACIÓN Y POSTURA -->
+    <!-- MENÚ RÁPIDO MÓVIL DE SECCIONES (Garantiza acceso inmediato a TODAS las herramientas en 1 columna) -->
+    <nav id="mobile-section-nav" class="mobile-section-nav" aria-label="Navegación rápida de secciones en móvil">
+      <button type="button" class="mob-nav-btn" data-jump-target="map-section">
+        <span class="material-symbols-outlined" aria-hidden="true">map</span>
+        <span>Plano CAD</span>
+      </button>
+      <button type="button" class="mob-nav-btn" data-jump-target="gis-sidebar">
+        <span class="material-symbols-outlined" aria-hidden="true">layers</span>
+        <span>Capas / Nuevo</span>
+      </button>
+      <button type="button" class="mob-nav-btn" data-jump-target="engineering-vars-section">
+        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+        <span>Variables</span>
+      </button>
+      <button type="button" class="mob-nav-btn" data-jump-target="blocks-table-section">
+        <span class="material-symbols-outlined" aria-hidden="true">table_chart</span>
+        <span>Bloques</span>
+      </button>
+      <button type="button" class="mob-nav-btn" data-jump-target="bom-card">
+        <span class="material-symbols-outlined" aria-hidden="true">request_quote</span>
+        <span>Perfil / BOM</span>
+      </button>
+    </nav>
+
+    <!-- BARRA DE NAVEGACIÓN DE 4 ETAPAS + EXPORTACIÓN -->
     <div class="wizard-bar">
       <div role="tablist" aria-label="Etapas de ingeniería hidráulica" class="tablist-scroller">
         <button role="tab" type="button" id="tab-1" data-step="step-1" aria-selected="false" tabindex="-1">1. Terreno, CAD y Bombeo</button>
@@ -78,13 +130,6 @@
       </div>
 
       <div class="wizard-actions">
-        <div class="posture-Readout desktop-only-ctrl" role="group" aria-label="Postura visual">
-          <button type="button" class="posture-btn" data-posture-target="auto" aria-pressed="true">Auto</button>
-          <button type="button" class="posture-btn" data-posture-target="mobile" aria-pressed="false">Móvil</button>
-          <button type="button" class="posture-btn" data-posture-target="guided" aria-pressed="false">2 Col</button>
-          <button type="button" class="posture-btn" data-posture-target="studio" aria-pressed="false">Estudio 3 Col</button>
-        </div>
-
         <button id="btn-export-dxf-top" type="button" class="btn" title="Descargar plano diseñado en formato AutoCAD .DXF">
           <span class="material-symbols-outlined" aria-hidden="true">architecture</span>
           <span>Exportar .DXF</span>
@@ -103,103 +148,106 @@
     </div>
 
     <!-- WORKSPACE PRINCIPAL -->
-    <main class="workspace-grid">
+    <div class="workspace-scroll-wrap">
+      <main class="workspace-grid">
 
-      <!-- COLUMNA IZQUIERDA: CAPAS CAD/GIS Y ACCIONES DE PROYECTO -->
-      <aside id="gis-sidebar" class="surface-card gis-sidebar" aria-label="Capas CAD y bloques">
-        <div>
-          <div class="section-hdr">
-            <h2>Capas CAD / GIS</h2>
+        <!-- COLUMNA IZQUIERDA / PANEL DESPLEGABLE EN MÓVIL Y TABLET: CAPAS CAD/GIS Y ACCIONES DE PROYECTO -->
+        <aside id="gis-sidebar" class="surface-card gis-sidebar" aria-label="Capas CAD y bloques">
+          <div>
+            <div class="section-hdr">
+              <h2>Capas CAD / GIS</h2>
+              <button id="btn-close-gis-drawer" type="button" class="btn btn-sm gis-drawer-close" aria-label="Ocultar panel de capas y proyecto">✕ Ocultar</button>
+            </div>
+            <ul class="layer-list">
+              <li>
+                <button type="button" class="layer-btn" data-layer-toggle="mainline" aria-pressed="true">
+                  <span><span class="layer-dot" style="background:var(--pipe-main);"></span>Matriz Principal</span>
+                  <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="layer-btn" data-layer-toggle="tertiaries" aria-pressed="true">
+                  <span><span class="layer-dot" style="background:var(--pipe-tertiary);"></span>Terciarias</span>
+                  <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="layer-btn" data-layer-toggle="fertigation" aria-pressed="true">
+                  <span><span class="layer-dot" style="background:var(--pipe-fert);"></span>Fertirriego</span>
+                  <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="layer-btn" data-layer-toggle="contours" aria-pressed="true">
+                  <span><span class="layer-dot" style="background:var(--outline);"></span>Curvas de Nivel</span>
+                  <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="layer-btn" data-layer-toggle="cadReference" aria-pressed="true">
+                  <span><span class="layer-dot" style="background:#8B5CF6;"></span>Trazos Base CAD</span>
+                  <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
+                </button>
+              </li>
+            </ul>
           </div>
-          <ul class="layer-list">
-            <li>
-              <button type="button" class="layer-btn" data-layer-toggle="mainline" aria-pressed="true">
-                <span><span class="layer-dot" style="background:var(--pipe-main);"></span>Matriz Principal</span>
-                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="layer-btn" data-layer-toggle="tertiaries" aria-pressed="true">
-                <span><span class="layer-dot" style="background:var(--pipe-tertiary);"></span>Terciarias</span>
-                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="layer-btn" data-layer-toggle="fertigation" aria-pressed="true">
-                <span><span class="layer-dot" style="background:var(--pipe-fert);"></span>Fertirriego</span>
-                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="layer-btn" data-layer-toggle="contours" aria-pressed="true">
-                <span><span class="layer-dot" style="background:var(--outline);"></span>Curvas de Nivel</span>
-                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="layer-btn" data-layer-toggle="cadReference" aria-pressed="true">
-                <span><span class="layer-dot" style="background:#8B5CF6;"></span>Trazos Base CAD</span>
-                <span class="material-symbols-outlined layer-vis-icon" aria-hidden="true">visibility</span>
-              </button>
-            </li>
-          </ul>
-        </div>
 
-        <div>
-          <div class="section-hdr">
-            <h2>Sectores (<span id="sidebar-blocks-count">3</span>)</h2>
-            <button id="btn-add-block-side" type="button" class="btn btn-sm btn-tonal">+ Bloque</button>
+          <div>
+            <div class="section-hdr">
+              <h2>Sectores (<span id="sidebar-blocks-count">3</span>)</h2>
+              <button id="btn-add-block-side" type="button" class="btn btn-sm btn-tonal">+ Bloque</button>
+            </div>
+            <div id="sidebar-block-list" class="block-list"></div>
           </div>
-          <div id="sidebar-block-list" class="block-list"></div>
-        </div>
 
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <button id="btn-new-blank" type="button" class="btn btn-sm" style="width:100%;">
-            <span class="material-symbols-outlined" aria-hidden="true">note_add</span>
-            <span>Nuevo Lienzo en Blanco</span>
-          </button>
-          <button id="btn-reset-demo" type="button" class="btn btn-sm" style="width:100%;">
-            <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
-            <span>Restaurar Caso Base</span>
-          </button>
-        </div>
-      </aside>
+          <div class="sidebar-project-actions">
+            <button id="btn-new-blank" type="button" class="btn btn-sm" style="width:100%;">
+              <span class="material-symbols-outlined" aria-hidden="true">note_add</span>
+              <span>Nuevo Lienzo en Blanco</span>
+            </button>
+            <button id="btn-reset-demo" type="button" class="btn btn-sm" style="width:100%;">
+              <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+              <span>Restaurar Caso Base</span>
+            </button>
+          </div>
+        </aside>
 
-      <!-- COLUMNA CENTRAL: LIENZO CAD/GIS + KPIS + TABLA EDITABLE DE BLOQUES + PERFIL PIEZOMÉTRICO -->
-      <div class="center-column">
-        <section class="surface-card map-card">
-          <div class="map-toolbar">
-            <div>
-              <strong id="map-source-title" style="font-size:14px;">Plano Vectorial de Bloques y Curvas</strong>
-              <div class="map-legend">
-                <span><span class="legend-line" style="background:var(--pipe-main);"></span>Matriz</span>
-                <span><span class="legend-line" style="background:var(--pipe-tertiary);"></span>Terciarias</span>
-                <span><span class="legend-line" style="background:var(--pipe-fert);"></span>Fertirriego</span>
+        <!-- COLUMNA CENTRAL: LIENZO CAD/GIS + KPIS + TABLA EDITABLE DE BLOQUES + PERFIL PIEZOMÉTRICO -->
+        <div class="center-column">
+          <section id="map-section" class="surface-card map-card">
+            <div class="map-toolbar">
+              <div class="map-title-group">
+                <strong id="map-source-title" style="font-size:14px;">Plano Vectorial de Bloques y Curvas</strong>
+                <div class="map-legend">
+                  <span><span class="legend-line" style="background:var(--pipe-main);"></span>Matriz</span>
+                  <span><span class="legend-line" style="background:var(--pipe-tertiary);"></span>Terciarias</span>
+                  <span><span class="legend-line" style="background:var(--pipe-fert);"></span>Fertirriego</span>
+                </div>
+              </div>
+
+              <div class="map-tools-group">
+                <button id="btn-open-cad-map" type="button" class="btn btn-sm btn-cad" title="Importar archivo AutoCAD .DWG, .DXF, KML, GeoJSON o CSV">
+                  <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
+                  <span>Importar DWG/DXF</span>
+                </button>
+                <button id="btn-draw-block" type="button" class="btn btn-sm btn-tonal" title="Dibujar nuevo polígono de riego haciendo clics en el plano">
+                  <span class="material-symbols-outlined" aria-hidden="true">pentagon</span>
+                  <span>+ Dibujar Bloque</span>
+                </button>
+                <button id="btn-gps-capture" type="button" class="btn btn-sm btn-tonal">
+                  <span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>
+                  <span>+ Estaca GPS</span>
+                </button>
+                <button id="btn-move-valve" type="button" class="btn btn-sm btn-tonal">
+                  <span class="material-symbols-outlined" aria-hidden="true">valve</span>
+                  <span>Ubicar Válvula</span>
+                </button>
+                <button id="btn-toggle-layers-drawer" type="button" class="btn btn-sm btn-tonal layers-drawer-trigger" aria-expanded="false" aria-controls="gis-sidebar">
+                  <span class="material-symbols-outlined" aria-hidden="true">layers</span>
+                  <span>Capas y Proyecto</span>
+                </button>
               </div>
             </div>
-
-            <div style="display:flex;flex-wrap:wrap;gap:5px;">
-              <button id="btn-open-cad-map" type="button" class="btn btn-sm btn-cad" title="Importar archivo AutoCAD .DWG, .DXF, KML, GeoJSON o CSV">
-                <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
-                <span>Importar DWG/DXF</span>
-              </button>
-              <button id="btn-draw-block" type="button" class="btn btn-sm btn-tonal" title="Dibujar nuevo polígono de riego haciendo clics en el plano">
-                <span class="material-symbols-outlined" aria-hidden="true">pentagon</span>
-                <span>+ Dibujar Bloque</span>
-              </button>
-              <button id="btn-gps-capture" type="button" class="btn btn-sm btn-tonal">
-                <span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>
-                <span>+ Estaca GPS</span>
-              </button>
-              <button id="btn-move-valve" type="button" class="btn btn-sm btn-tonal">
-                <span class="material-symbols-outlined" aria-hidden="true">valve</span>
-                <span>Ubicar Válvula</span>
-              </button>
-              <button id="btn-toggle-layers-drawer" type="button" class="icon-btn btn-sm" aria-label="Capas GIS">
-                <span class="material-symbols-outlined" aria-hidden="true">layers</span>
-              </button>
-            </div>
-          </div>
 
           <div id="map-viewport" class="map-viewport">
             <div id="map-mode-banner" class="map-mode-banner" hidden>
@@ -245,7 +293,7 @@
         </section>
 
         <!-- TABLA TÉCNICA EDITABLE DE BLOQUES / SUB-ÁREAS (Ingreso Libre por Fila) -->
-        <section class="surface-card card-pad blocks-table-card">
+        <section id="blocks-table-section" class="surface-card card-pad blocks-table-card">
           <div class="section-hdr">
             <div>
               <h2>Tabla Editable de Bloques y Sub-Áreas de Riego</h2>
@@ -282,7 +330,7 @@
         </section>
 
         <!-- PERFIL PIEZOMÉTRICO LONGITUDINAL -->
-        <section class="surface-card card-pad piezometric-card">
+        <section id="piezometric-section" class="surface-card card-pad piezometric-card">
           <div class="section-hdr" style="margin-bottom:6px;">
             <div>
               <h2>Perfil Piezométrico Longitudinal (Matriz Principal)</h2>
@@ -317,7 +365,7 @@
         </div>
 
         <!-- PANEL PARAMÉTRICO ABIERTO POR ETAPA (Cero listas cerradas: todo editable) -->
-        <section class="surface-card card-pad">
+        <section id="engineering-vars-section" class="surface-card card-pad">
           <div class="section-hdr">
             <h2>Ingreso de Variables de Ingeniería</h2>
             <span id="active-formula-pill" class="brand-tag">Darcy-Weisbach 2026</span>
@@ -620,7 +668,8 @@
         </article>
 
       </div>
-    </main>
+      </main>
+    </div>
   </div>
 
   <!-- ========================================================================
@@ -671,7 +720,7 @@
           </div>
         </div>
 
-        <div style="max-height:220px;overflow-y:auto;border:1px solid var(--outline-variant);border-radius:8px;">
+        <div tabindex="0" role="region" aria-label="Capas detectadas en el plano CAD" class="table-scroll-region" style="max-height:220px;overflow-y:auto;">
           <table class="quote-table">
             <thead>
               <tr>
@@ -746,7 +795,7 @@
         </button>
       </div>
 
-      <div style="max-height:250px;overflow-y:auto;border:1px solid var(--outline-variant);border-radius:8px;">
+      <div tabindex="0" role="region" aria-label="Eventos de sincronización offline" class="table-scroll-region" style="max-height:250px;overflow-y:auto;">
         <table class="quote-table">
           <thead>
             <tr>

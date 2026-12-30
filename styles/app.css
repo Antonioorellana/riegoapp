@@ -10,7 +10,13 @@
   display: none !important;
 }
 
-html, body {
+html {
+  margin: 0;
+  padding: 0;
+  scroll-padding-top: 108px;
+}
+
+body {
   margin: 0;
   padding: 0;
   min-height: 100dvh;
@@ -21,6 +27,17 @@ html, body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   accent-color: var(--primary);
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+@media (pointer: coarse) {
+  .btn, .icon-btn, .posture-btn, [role="tab"], .mini-step-btn, .num-input, .control-select, .txt-input, .mob-nav-btn {
+    min-height: 42px;
+  }
 }
 
 .tabular-nums {
@@ -56,28 +73,125 @@ html, body {
   }
 }
 
+/* Barra Global Fija de Formato (Auto | Móvil | Tablet | PC) — Nunca se oculta ni encoge */
+.global-format-bar {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  width: 100%;
+  background: var(--surface-lowest);
+  border-bottom: 1px solid var(--outline-variant);
+  padding: max(7px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 7px max(12px, env(safe-area-inset-left, 0px));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+.global-format-inner {
+  max-width: 1540px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.format-bar-left,
+.format-bar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+@media (max-width: 580px) {
+  .global-format-bar {
+    position: static;
+  }
+  .mobile-section-nav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .format-bar-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .posture-Readout {
+    width: 100%;
+    display: flex;
+  }
+  .posture-Readout .posture-btn {
+    flex: 1 1 0;
+    text-align: center;
+    padding: 6px 4px;
+  }
+  .btn-return-pc {
+    width: 100%;
+  }
+  .format-bar-right {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .format-bar-right .btn,
+  .format-bar-right .badge-pill {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.brand-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-headline);
+  font-size: 16px;
+}
+
+.brand-logo-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--primary);
+  color: var(--on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-logo-sm .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.btn.btn-return-pc {
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+  border-color: var(--warning);
+  font-weight: 700;
+}
+
 .app-shell {
-  min-height: 100dvh;
+  min-height: calc(100dvh - 52px);
   display: flex;
   flex-direction: column;
+  width: 100%;
   max-width: 1540px;
   margin: 0 auto;
   background: var(--surface);
 }
 
-/* Cabecera Principal */
+/* Cabecera de Proyecto y Telemetría (no sticky para no robar espacio vertical en móvil) */
 .top-header {
   background: var(--surface-lowest);
   border-bottom: 1px solid var(--outline-variant);
-  padding: 10px var(--gutter-lg);
+  padding: 8px var(--gutter-lg);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gutter-md);
-  position: sticky;
-  top: 0;
-  z-index: 30;
+  gap: 8px;
 }
 
 .brand-group {
@@ -85,54 +199,34 @@ html, body {
   align-items: center;
   gap: var(--gutter-md);
   min-width: 0;
+  flex: 1 1 260px;
 }
 
-.brand-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: var(--primary);
-  color: var(--on-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.brand-logo .material-symbols-outlined {
-  font-size: 22px;
-}
-
-.brand-titles h1 {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.2;
-  display: flex;
-  align-items: center;
-  gap: var(--gutter-sm);
-  flex-wrap: wrap;
+.brand-titles {
+  min-width: 0;
+  width: 100%;
 }
 
 .brand-tag {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: var(--radius-sm);
   background: var(--secondary-container);
   color: var(--on-secondary-container);
+  white-space: nowrap;
 }
 
 .project-inline-meta {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 12.5px;
   color: var(--on-surface-variant);
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .inline-project-input {
@@ -143,8 +237,10 @@ html, body {
   background: var(--surface-low);
   border: 1px dashed var(--outline-variant);
   border-radius: 5px;
-  padding: 2px 7px;
-  min-width: 220px;
+  padding: 4px 8px;
+  min-width: 0;
+  width: min(100%, 260px);
+  flex: 1 1 160px;
 }
 
 .inline-project-input:focus {
@@ -264,6 +360,52 @@ html, body {
   border-color: var(--hydraulic);
 }
 
+/* Menú Rápido Móvil de 5 Secciones */
+.mobile-section-nav {
+  display: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--surface-container);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.mob-nav-btn {
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-lowest);
+  color: var(--on-surface);
+  border-radius: var(--radius-sm);
+  padding: 5px 3px;
+  font-family: var(--font-body);
+  font-size: 10.8px;
+  font-weight: 700;
+  line-height: 1.15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.mob-nav-btn .material-symbols-outlined {
+  font-size: 17px;
+  color: var(--primary);
+}
+
+.mob-nav-btn:hover,
+.mob-nav-btn.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.mob-nav-btn:hover .material-symbols-outlined,
+.mob-nav-btn.is-active .material-symbols-outlined {
+  color: var(--on-primary);
+}
+
 /* Barra del Asistente 4 Pasos */
 .wizard-bar {
   background: var(--surface-low);
@@ -273,41 +415,35 @@ html, body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gutter-md);
+  gap: var(--gutter-sm);
 }
 
 .tablist-scroller {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: stretch;
   gap: 4px;
-  overflow-x: auto;
-  scroll-snap-type: inline proximity;
   padding: 4px;
   border-radius: var(--radius-lg);
   background: var(--surface-lowest);
   border: 1px solid var(--outline-variant);
   max-width: 100%;
-  scrollbar-width: none;
-}
-
-.tablist-scroller::-webkit-scrollbar {
-  display: none;
 }
 
 [role="tab"] {
   position: relative;
-  flex: none;
-  scroll-snap-align: start;
+  flex: 1 1 auto;
   font-family: var(--font-body);
-  font-size: 12.5px;
+  font-size: 12.2px;
   font-weight: 600;
   color: var(--on-surface-variant);
   background: transparent;
   border: none;
   border-radius: var(--radius-base);
-  padding: 7px 12px;
+  padding: 7px 11px;
   cursor: pointer;
-  white-space: nowrap;
+  text-align: center;
+  line-height: 1.25;
 }
 
 [role="tab"]:hover {
@@ -332,16 +468,25 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gutter-sm);
+  gap: 6px;
 }
 
 .posture-Readout {
   display: inline-flex;
-  background: var(--surface-lowest);
+  align-items: center;
+  background: var(--surface-low);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
-  padding: 2px;
+  padding: 2px 4px;
   gap: 2px;
+  flex-wrap: wrap;
+}
+
+.posture-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  padding-inline: 4px 2px;
 }
 
 .posture-btn {
@@ -349,87 +494,213 @@ html, body {
   background: transparent;
   color: var(--on-surface-variant);
   font-family: var(--font-body);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 11.8px;
+  font-weight: 700;
   padding: 5px 9px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  min-height: 28px;
+}
+
+.posture-btn:hover {
+  background: var(--surface-high);
+  color: var(--on-surface);
 }
 
 .posture-btn[aria-pressed="true"] {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
-/* Grid Principal */
-.workspace-grid {
+/* Envoltorio y Grid Principal Adaptativo (PC / Tablet / Móvil / Auto) */
+.workspace-scroll-wrap {
   flex: 1;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.workspace-grid {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 425px;
+  grid-template-columns: 225px minmax(0, 1fr) 420px;
   gap: var(--gutter-md);
   padding: var(--gutter-md) var(--gutter-lg);
   align-items: start;
 }
 
-.app-shell[data-posture="guided"] .workspace-grid {
-  grid-template-columns: minmax(0, 7fr) minmax(360px, 5fr);
+.sidebar-project-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
+
+/* En PC de 3 columnas permanente, ocultar botones de cajón redundantes */
+@media (min-width: 1200px) {
+  body[data-active-posture="auto"] .layers-drawer-trigger,
+  body[data-active-posture="auto"] .gis-drawer-close {
+    display: none;
+  }
+}
+body[data-active-posture="studio"] .layers-drawer-trigger,
+body[data-active-posture="studio"] .gis-drawer-close {
+  display: none;
+}
+
+/* 1. MODO PC FORZADO (3 Columnas Estudio) */
+.app-shell[data-posture="studio"] {
+  max-width: 1540px;
+}
+.app-shell[data-posture="studio"] .workspace-grid {
+  grid-template-columns: 215px minmax(360px, 1fr) 390px;
+  min-width: 1010px;
+}
+.app-shell[data-posture="studio"] .gis-sidebar {
+  display: flex;
+}
+
+/* 2. MODO TABLET FORZADO (2 Columnas + Panel Capas Desplegable) */
+.app-shell[data-posture="tablet"],
+.app-shell[data-posture="guided"] {
+  max-width: 1060px;
+  border-inline: 1px solid var(--outline-variant);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+}
+.app-shell[data-posture="tablet"] .workspace-grid,
+.app-shell[data-posture="guided"] .workspace-grid {
+  grid-template-columns: minmax(340px, 6.5fr) minmax(320px, 5.5fr);
+  min-width: 690px;
+}
+.app-shell[data-posture="tablet"] .gis-sidebar,
 .app-shell[data-posture="guided"] .gis-sidebar {
   display: none;
 }
+.app-shell[data-posture="tablet"] .gis-sidebar.is-drawer-open,
+.app-shell[data-posture="guided"] .gis-sidebar.is-drawer-open {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-column: 1 / -1;
+}
+.app-shell[data-posture="tablet"] .tablist-scroller,
+.app-shell[data-posture="guided"] .tablist-scroller {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
 
+/* 3. MODO MÓVIL FORZADO (1 Columna Completa: CERO opciones perdidas) */
 .app-shell[data-posture="mobile"] {
-  max-width: 430px;
+  max-width: 440px;
   border-inline: 1px solid var(--outline-variant);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16);
 }
-.app-shell[data-posture="mobile"] .workspace-grid {
-  grid-template-columns: 1fr;
-  padding: 0;
-  gap: 0;
+.app-shell[data-posture="mobile"] .mobile-section-nav {
+  display: grid;
 }
-.app-shell[data-posture="mobile"] .gis-sidebar,
-.app-shell[data-posture="mobile"] .piezometric-card,
-.app-shell[data-posture="mobile"] .blocks-table-card,
-.app-shell[data-posture="mobile"] .desktop-only-ctrl {
+.app-shell[data-posture="mobile"] .top-header,
+.app-shell[data-posture="mobile"] .wizard-bar {
+  padding: 8px 10px;
+}
+.app-shell[data-posture="mobile"] .tablist-scroller {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+.app-shell[data-posture="mobile"] .wizard-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+.app-shell[data-posture="mobile"] .workspace-grid {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px;
+  gap: 12px;
+}
+.app-shell[data-posture="mobile"] .gis-sidebar {
   display: none;
 }
-.app-shell[data-posture="mobile"] .map-card {
-  border-radius: 0;
-  border-inline: none;
+.app-shell[data-posture="mobile"] .gis-sidebar.is-drawer-open {
+  display: flex;
+  grid-column: 1 / -1;
 }
-.app-shell[data-posture="mobile"] .right-panel {
-  background: var(--surface-lowest);
-  border-top: 1px solid var(--outline-variant);
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  margin-top: -12px;
-  padding: var(--gutter-md);
-  z-index: 10;
+.app-shell[data-posture="mobile"] .kpi-strip {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.app-shell[data-posture="mobile"] .kpi-strip .kpi-hammer {
+  grid-column: 1 / -1;
 }
 
-@media (max-width: 1260px) {
+/* 4. MODO AUTO RESPONSIVO SEGÚN ANCHO REAL DEL DISPOSITIVO */
+@media (max-width: 1199px) {
   .app-shell[data-posture="auto"] .workspace-grid {
-    grid-template-columns: minmax(0, 7fr) minmax(350px, 5fr);
+    grid-template-columns: minmax(0, 6.5fr) minmax(330px, 5.5fr);
   }
   .app-shell[data-posture="auto"] .gis-sidebar {
     display: none;
   }
   .app-shell[data-posture="auto"] .gis-sidebar.is-drawer-open {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 880px) {
-  .top-header, .wizard-bar {
-    padding: var(--gutter-sm) var(--gutter-md);
+@media (max-width: 960px) {
+  .app-shell[data-posture="auto"] .tablist-scroller {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
   }
-  .app-shell[data-posture="auto"] .workspace-grid,
-  .app-shell[data-posture="guided"] .workspace-grid,
-  .app-shell[data-posture="studio"] .workspace-grid {
-    grid-template-columns: 1fr;
-    padding: var(--gutter-sm);
-    gap: var(--gutter-md);
+  .app-shell[data-posture="auto"] .wizard-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .global-format-inner {
+    gap: 6px;
+  }
+  .format-bar-left,
+  .format-bar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .app-shell[data-posture="auto"] .mobile-section-nav {
+    display: grid;
+  }
+  .app-shell[data-posture="auto"] .top-header,
+  .app-shell[data-posture="auto"] .wizard-bar {
+    padding: 8px 10px;
+  }
+  .app-shell[data-posture="auto"] .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px;
+    gap: 12px;
+  }
+  .app-shell[data-posture="auto"] .gis-sidebar.is-drawer-open {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 440px) {
+  .format-bar-right {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .format-bar-right .btn,
+  .format-bar-right .badge-pill {
+    width: 100%;
+    justify-content: center;
+  }
+  .app-shell[data-posture="auto"] .wizard-actions,
+  .app-shell[data-posture="mobile"] .wizard-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell[data-posture="auto"] #btn-run-epanet,
+  .app-shell[data-posture="mobile"] #btn-run-epanet {
+    grid-column: 1 / -1;
+    grid-row: 1;
   }
 }
 
@@ -556,7 +827,28 @@ html, body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+}
+
+.map-title-group {
+  min-width: 0;
+}
+
+.map-tools-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+@container (max-width: 540px) {
+  .map-tools-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .map-tools-group .btn {
+    width: 100%;
+  }
 }
 
 .map-legend {
@@ -639,17 +931,8 @@ html, body {
 /* KPIs Hidráulicos */
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
   gap: var(--gutter-sm);
-}
-
-@media (max-width: 680px) {
-  .kpi-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .kpi-strip .kpi-hammer {
-    grid-column: 1 / -1;
-  }
 }
 
 .kpi-tile {
@@ -726,6 +1009,22 @@ html, body {
   vertical-align: middle;
 }
 
+.blocks-edit-table th:first-child,
+.blocks-edit-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+.blocks-edit-table th:first-child {
+  background: var(--surface-low);
+  z-index: 3;
+}
+
+.blocks-edit-table td:first-child {
+  background: var(--surface-lowest);
+}
+
 .tbl-input {
   width: 68px;
   font-family: var(--font-mono);
@@ -758,13 +1057,19 @@ html, body {
 
 .step-panel-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   background: var(--surface-low);
   padding: 4px;
   border-radius: var(--radius-md);
   border: 1px solid var(--outline-variant);
   margin-bottom: 10px;
+}
+
+@container (max-width: 420px) {
+  .step-panel-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .mini-step-btn {
@@ -786,11 +1091,17 @@ html, body {
 }
 
 .vars-fieldset {
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
   padding: 10px;
   margin: 0 0 10px 0;
   background: var(--surface-low);
+}
+
+.field-group {
+  min-width: 0;
 }
 
 .vars-fieldset legend {
@@ -840,6 +1151,9 @@ html, body {
 
 .num-input, .control-select, .txt-input {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
@@ -939,6 +1253,15 @@ dialog::backdrop {
   gap: var(--gutter-md);
   max-height: 90dvh;
   overflow-y: auto;
+}
+
+@media (max-width: 600px) {
+  dialog {
+    width: calc(100% - 12px);
+  }
+  .dialog-inner {
+    padding: 14px;
+  }
 }
 
 .dialog-hdr {

@@ -27,12 +27,18 @@ const STORAGE_KEY = "riegoapp_project_v2_open";
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_PROJECT_STATE);
+    if (!raw) return { ...structuredClone(DEFAULT_PROJECT_STATE), postureSchema: "v2.1" };
     const parsed = JSON.parse(raw);
     const base = structuredClone(DEFAULT_PROJECT_STATE);
+    // Desbloquear usuarios que habían quedado atrapados en vista "mobile" en v2.0
+    let safePosture = parsed.postureSchema === "v2.1" ? (parsed.viewPosture || "auto") : "auto";
+    if (safePosture === "guided") safePosture = "tablet";
+    if (!["auto", "mobile", "tablet", "studio"].includes(safePosture)) safePosture = "auto";
     return {
       ...base,
       ...parsed,
+      viewPosture: safePosture,
+      postureSchema: "v2.1",
       pipeParams: { ...base.pipeParams, ...(parsed.pipeParams || {}) },
       emitterParams: { ...base.emitterParams, ...(parsed.emitterParams || {}) },
       cropParams: { ...base.cropParams, ...(parsed.cropParams || {}) },
@@ -40,7 +46,7 @@ function loadState() {
       layers: { ...base.layers, ...(parsed.layers || {}) }
     };
   } catch {
-    return structuredClone(DEFAULT_PROJECT_STATE);
+    return { ...structuredClone(DEFAULT_PROJECT_STATE), postureSchema: "v2.1" };
   }
 }
 
@@ -461,10 +467,17 @@ function renderAll() {
   latestSim = runHydraulicSimulation(state);
   const sim = latestSim;
 
-  document.getElementById("app-shell").dataset.posture = state.viewPosture;
+  const normalizedPosture = state.viewPosture === "guided" ? "tablet" : (state.viewPosture || "auto");
+  state.viewPosture = normalizedPosture;
+  document.getElementById("app-shell").dataset.posture = normalizedPosture;
+  document.body.dataset.activePosture = normalizedPosture;
   document.querySelectorAll(".posture-btn").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.postureTarget === state.viewPosture));
+    btn.setAttribute("aria-pressed", String(btn.dataset.postureTarget === normalizedPosture));
   });
+  const returnPcBtn = document.getElementById("btn-return-pc");
+  if (returnPcBtn) {
+    returnPcBtn.hidden = normalizedPosture === "auto" || normalizedPosture === "studio";
+  }
 
   syncStepVisibility();
 
@@ -484,10 +497,10 @@ function renderAll() {
   const pendingCount = (state.outboxQueue || []).filter((e) => e.ts.includes("Offline")).length;
   if (state.offlineSimulated) {
     syncBadge.classList.add("is-offline");
-    syncBadge.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">cloud_off</span><span>Sin Señal · ${pendingCount} en Cola</span>`;
+    syncBadge.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">cloud_off</span><span>Offline (${pendingCount})</span>`;
   } else {
     syncBadge.classList.remove("is-offline");
-    syncBadge.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">cloud_done</span><span>Offline-First · Sincronizado</span>`;
+    syncBadge.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">cloud_done</span><span>Sincronizado</span>`;
   }
 
   // Banner de modo dibujo / captura en mapa
@@ -1180,54 +1193,58 @@ function openQuoteModal() {
       </div>
     </div>
 
-    <table class="quote-table tabular-nums">
-      <thead>
-        <tr><th>Bloque</th><th>Área</th><th>Caudal</th><th>P. Válvula</th><th>P. Mínima</th><th>EU (%)</th><th>Qmin/Qmax</th></tr>
-      </thead>
-      <tbody>
-        ${sim.blocks
-          .map(
-            (b) => `
-          <tr>
-            <td><strong>${b.name.replace(/[<>&]/g, "")}</strong> (T${b.shiftNum || 1})</td>
-            <td>${b.areaHa} ha</td>
-            <td>${b.flowLs} L/s</td>
-            <td>${b.pValve} mca</td>
-            <td>${b.pMinMca} mca</td>
-            <td>${b.euExact}%</td>
-            <td>${b.qRatioPct}%</td>
-          </tr>`
-          )
-          .join("")}
-      </tbody>
-    </table>
+    <div tabindex="0" role="region" aria-label="Resumen hidráulico por bloque" class="table-scroll-region">
+      <table class="quote-table tabular-nums">
+        <thead>
+          <tr><th>Bloque</th><th>Área</th><th>Caudal</th><th>P. Válvula</th><th>P. Mínima</th><th>EU (%)</th><th>Qmin/Qmax</th></tr>
+        </thead>
+        <tbody>
+          ${sim.blocks
+            .map(
+              (b) => `
+            <tr>
+              <td><strong>${b.name.replace(/[<>&]/g, "")}</strong> (T${b.shiftNum || 1})</td>
+              <td>${b.areaHa} ha</td>
+              <td>${b.flowLs} L/s</td>
+              <td>${b.pValve} mca</td>
+              <td>${b.pMinMca} mca</td>
+              <td>${b.euExact}%</td>
+              <td>${b.qRatioPct}%</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
 
-    <table class="quote-table tabular-nums">
-      <thead>
-        <tr><th>Partida de Materiales (BOM)</th><th>Cantidad</th><th>Subtotal (USD)</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>Matriz ${sim.pipe.label}</td>
-          <td>${sim.bom.mainlineMeters} m</td>
-          <td>$${sim.bom.costMainlineUsd.toLocaleString("en-US")} USD</td>
-        </tr>
-        <tr>
-          <td>Laterales ${sim.emitter.label} (DI ${state.emitterParams.lateralInnerMm} mm)</td>
-          <td>${sim.bom.lateralMeters.toLocaleString("en-US")} m</td>
-          <td>$${sim.bom.costLateralsUsd.toLocaleString("en-US")} USD</td>
-        </tr>
-        <tr>
-          <td>Válvulas Hidráulicas, Cabezal y Accesorios</td>
-          <td>1 gl</td>
-          <td>$${sim.bom.costValvesFittingsUsd.toLocaleString("en-US")} USD</td>
-        </tr>
-        <tr style="font-weight:700;font-size:14px;background:var(--surface-low);">
-          <td colspan="2">TOTAL PRESUPUESTO ESTIMADO</td>
-          <td>$${sim.bom.totalBomUsd.toLocaleString("en-US")} USD</td>
-        </tr>
-      </tbody>
-    </table>
+    <div tabindex="0" role="region" aria-label="Presupuesto detallado BOM" class="table-scroll-region">
+      <table class="quote-table tabular-nums">
+        <thead>
+          <tr><th>Partida de Materiales (BOM)</th><th>Cantidad</th><th>Subtotal (USD)</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Matriz ${sim.pipe.label}</td>
+            <td>${sim.bom.mainlineMeters} m</td>
+            <td>$${sim.bom.costMainlineUsd.toLocaleString("en-US")} USD</td>
+          </tr>
+          <tr>
+            <td>Laterales ${sim.emitter.label} (DI ${state.emitterParams.lateralInnerMm} mm)</td>
+            <td>${sim.bom.lateralMeters.toLocaleString("en-US")} m</td>
+            <td>$${sim.bom.costLateralsUsd.toLocaleString("en-US")} USD</td>
+          </tr>
+          <tr>
+            <td>Válvulas Hidráulicas, Cabezal y Accesorios</td>
+            <td>1 gl</td>
+            <td>$${sim.bom.costValvesFittingsUsd.toLocaleString("en-US")} USD</td>
+          </tr>
+          <tr style="font-weight:700;font-size:14px;background:var(--surface-low);">
+            <td colspan="2">TOTAL PRESUPUESTO ESTIMADO</td>
+            <td>$${sim.bom.totalBomUsd.toLocaleString("en-US")} USD</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   `;
   document.getElementById("quote-dialog").showModal();
 }
@@ -1267,32 +1284,61 @@ function bindShellControls() {
   document.getElementById("theme-toggle-btn").addEventListener("click", toggleColorScheme);
 
   // Cambio de etapa desde barra superior O mini-tabs del panel derecho
-  const setStep = (stepName) => {
+  const setStep = (stepName, fromTopBar = false) => {
     state.activeStep = stepName;
     saveState();
     renderAll();
+    if (fromTopBar && (state.viewPosture === "mobile" || (state.viewPosture === "auto" && window.innerWidth <= 820))) {
+      document.getElementById("engineering-vars-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
   document.querySelectorAll('[role="tab"]').forEach((tab, idx, arr) => {
-    tab.addEventListener("click", () => setStep(tab.dataset.step));
+    tab.addEventListener("click", () => setStep(tab.dataset.step, true));
     tab.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         const next = arr[(idx + (e.key === "ArrowRight" ? 1 : -1) + arr.length) % arr.length];
-        setStep(next.dataset.step);
+        setStep(next.dataset.step, false);
         next.focus();
       }
     });
   });
   document.querySelectorAll(".mini-step-btn").forEach((b) => {
-    b.addEventListener("click", () => setStep(b.dataset.miniStep));
+    b.addEventListener("click", () => setStep(b.dataset.miniStep, false));
   });
 
-  // Postura visual
+  // Selector de formato visual (Auto | Móvil | Tablet | PC) — Siempre accesible
+  const setPosture = (targetPosture) => {
+    state.viewPosture = targetPosture;
+    state.postureSchema = "v2.1";
+    saveState();
+    renderAll();
+    const labels = { auto: "Automática Responsiva", mobile: "Móvil (1 Columna)", tablet: "Tablet (2 Columnas)", studio: "PC Estudio (3 Columnas)" };
+    showToast(`Vista cambiada a: ${labels[targetPosture] || targetPosture}`);
+  };
   document.querySelectorAll(".posture-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setPosture(btn.dataset.postureTarget));
+  });
+  document.getElementById("btn-return-pc")?.addEventListener("click", () => setPosture("auto"));
+
+  // Menú rápido móvil de salto a secciones
+  const setGisDrawerOpen = (open) => {
+    const sidebar = document.getElementById("gis-sidebar");
+    if (!sidebar) return;
+    sidebar.classList.toggle("is-drawer-open", open);
+    document.querySelectorAll(".layers-drawer-trigger").forEach((btn) => {
+      btn.setAttribute("aria-expanded", String(open));
+      btn.classList.toggle("is-active", open);
+    });
+  };
+
+  document.querySelectorAll(".mob-nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.viewPosture = btn.dataset.postureTarget;
-      saveState();
-      renderAll();
+      const targetId = btn.dataset.jumpTarget;
+      if (targetId === "gis-sidebar") {
+        setGisDrawerOpen(true);
+      }
+      document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
 
@@ -1382,9 +1428,17 @@ function bindShellControls() {
       renderAll();
     });
   });
-  document.getElementById("btn-toggle-layers-drawer").addEventListener("click", () => {
-    document.getElementById("gis-sidebar").classList.toggle("is-drawer-open");
-  });
+  const toggleGisDrawer = () => {
+    const sidebar = document.getElementById("gis-sidebar");
+    const nextOpen = !sidebar.classList.contains("is-drawer-open");
+    setGisDrawerOpen(nextOpen);
+    if (nextOpen) {
+      sidebar.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  };
+  document.getElementById("btn-toggle-layers-drawer").addEventListener("click", toggleGisDrawer);
+  document.getElementById("btn-toggle-layers-top")?.addEventListener("click", toggleGisDrawer);
+  document.getElementById("btn-close-gis-drawer")?.addEventListener("click", () => setGisDrawerOpen(false));
   document.getElementById("sidebar-block-list").addEventListener("click", (e) => {
     const item = e.target.closest("[data-select-block]");
     if (item) {
