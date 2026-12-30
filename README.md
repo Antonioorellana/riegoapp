@@ -6,7 +6,14 @@
 
 Plataforma **Cloud & Mobile-First (PWA Responsive y Offline-First)** para el diseño, trazado geoespacial y simulación hidráulica de sistemas de riego agrícola presurizado. Desarrollada como proyecto de **Examen de Grado** para modernizar flujos legados de escritorio (tipo WCADI 2004 / AutoCAD R12) hacia estándares físicos, móviles y de experiencia de usuario de **2026**.
 
-## Características Principales (v2.0)
+## Características Principales (v3.0 — Edición Oficial Proyectos INDAP Chile en `$ CLP` y `UF`)
+
+- **Diseño Agronómico Oficial INDAP (Pautas RLAF y Aspersión) + INIA Intihuasi:**
+  - Métodos oficiales Tabla 1 INDAP (*RLAF Goteo 90%, Cinta 90%, Microaspersión 85%, Microjet 85%, Aspersión 75%, Californiano 65%*), catálogo de **19 cultivos chilenos** (Tabla 2 / Tabla 4 INDAP con $K_c$, profundidad radicular $P_r$ y criterio $C_r$), doble fuente climática (**Cartografía CNR / eSIIR $ET_0$** o **Bandeja Clase A $EB \times K_p$**), texturas edafológicas CNR (*Capacidad de Estanque $H_r$, infiltración básica $V_{ib}$, bulbo húmedo y `% suelo mojado`*), precipitación $P_p$, frecuencia $FR$, tiempo de riego $TR$, posturas diarias $N_p$ y calendario fenológico mensual.
+  - **Validación Normativa INDAP en Tiempo Real (6 Semáforos):** Infiltración ($P_p \le V_{ib}$), disponibilidad hídrica de la fuente ($Q \le Q_{\text{disp}}$), velocidad en matriz ($0.5\text{–}2.0\text{ m/s}$), variación máxima de caudal ($\le 10\%$), jornada máxima diaria ($\le 15\text{ h}$ riego manual) y tope en `UF`.
+- **Presupuesto Itemizado en Pesos Chilenos (`$ CLP`) y `UF` + Bonificación INDAP / Ley N° 18.450:**
+  - Catálogo chileno de tuberías, cintas, goteros, microaspersores, aspersores y partidas de impulsión, cabezal, zanjas y consultoría en **`$ CLP`**, con conversión automática a **`UF`** y cálculo de **Bonificación Estatal INDAP PRI/PROM y Ley N° 18.450 (modificada por Leyes 21.597 y 21.758, hasta 95% de subsidio)** + **Aporte Propio del Agricultor**.
+  - **Carpeta Técnica Oficial INDAP Lista para PDF y Planos `.DXF`:** Genera automáticamente los **Cuadros Oficiales 1 al 7 de INDAP** en la Memoria PDF e incrusta los **Cuadros 1, 2 y 7, Flecha Norte y Coordenadas UTM WGS84** directamente dentro del archivo **`.DXF` para AutoCAD**.
 
 - **Importador y Exportador Nativo AutoCAD `.DWG` / `.DXF` / GIS y Topografía:**
   - Apertura directa en el navegador de planos **`.DWG` binarios nativos de AutoCAD** (vía *LibreDWG WebAssembly*), **`.DXF` ASCII y binarios (R12–R2026)**, **`.GeoJSON`**, **`.KML` (Google Earth)** y levantamientos topográficos **`.CSV` / `.TXT` (`X, Y, Z`)**.

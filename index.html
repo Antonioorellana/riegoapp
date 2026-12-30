@@ -9,7 +9,7 @@
       document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark";
     } catch (e) {}
   </script>
-  <title>RiegoApp v2.0 — Diseño Hidráulico CAD/GIS Abierto (DWG/DXF + EPANET 2.2)</title>
+  <title>RiegoApp v3.0 — Diseño Agronómico e Hidráulico INDAP Chile (CLP / UF + DWG/DXF + EPANET 2.2)</title>
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,7 +28,7 @@
             <span class="material-symbols-outlined">water_ec</span>
           </div>
           <strong>RiegoApp</strong>
-          <span id="brand-mode-tag" class="brand-tag">v2.1 CAD/GIS</span>
+          <span id="brand-mode-tag" class="brand-tag">v3.0 INDAP · CLP</span>
         </div>
 
         <div class="posture-Readout" role="group" aria-label="Formato de vista (Móvil, Tablet o PC)">
@@ -107,42 +107,42 @@
         <span>Capas / Nuevo</span>
       </button>
       <button type="button" class="mob-nav-btn" data-jump-target="engineering-vars-section">
-        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-        <span>Variables</span>
+        <span class="material-symbols-outlined" aria-hidden="true">eco</span>
+        <span>Agronomía</span>
       </button>
       <button type="button" class="mob-nav-btn" data-jump-target="blocks-table-section">
         <span class="material-symbols-outlined" aria-hidden="true">table_chart</span>
         <span>Bloques</span>
       </button>
       <button type="button" class="mob-nav-btn" data-jump-target="bom-card">
-        <span class="material-symbols-outlined" aria-hidden="true">request_quote</span>
-        <span>Perfil / BOM</span>
+        <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+        <span>INDAP $ CLP</span>
       </button>
     </nav>
 
-    <!-- BARRA DE NAVEGACIÓN DE 4 ETAPAS + EXPORTACIÓN -->
+    <!-- BARRA DE NAVEGACIÓN DE 4 ETAPAS + CARPETA INDAP Y EXPORTACIÓN -->
     <div class="wizard-bar">
-      <div role="tablist" aria-label="Etapas de ingeniería hidráulica" class="tablist-scroller">
-        <button role="tab" type="button" id="tab-1" data-step="step-1" aria-selected="false" tabindex="-1">1. Terreno, CAD y Bombeo</button>
-        <button role="tab" type="button" id="tab-2" data-step="step-2" aria-selected="false" tabindex="-1">2. Cultivo, Clima y Emisor</button>
-        <button role="tab" type="button" id="tab-3" data-step="step-3" aria-selected="true" tabindex="0">3. Tuberías y Red Hidráulica</button>
-        <button role="tab" type="button" id="tab-4" data-step="step-4" aria-selected="false" tabindex="-1">4. Simulación EPANET y Costos</button>
+      <div role="tablist" aria-label="Etapas de ingeniería agronómica e hidráulica INDAP" class="tablist-scroller">
+        <button role="tab" type="button" id="tab-1" data-step="step-1" aria-selected="false" tabindex="-1">1. Predio, UTM y Fuente INDAP</button>
+        <button role="tab" type="button" id="tab-2" data-step="step-2" aria-selected="true" tabindex="0">2. Diseño Agronómico INDAP</button>
+        <button role="tab" type="button" id="tab-3" data-step="step-3" aria-selected="false" tabindex="-1">3. Tuberías y Red Hidráulica</button>
+        <button role="tab" type="button" id="tab-4" data-step="step-4" aria-selected="false" tabindex="-1">4. Costos CLP y Ley 18.450</button>
       </div>
 
       <div class="wizard-actions">
-        <button id="btn-export-dxf-top" type="button" class="btn" title="Descargar plano diseñado en formato AutoCAD .DXF">
+        <button id="btn-export-dxf-top" type="button" class="btn" title="Descargar plano en AutoCAD .DXF con Cuadros Oficiales 1, 2 y 7 de INDAP">
           <span class="material-symbols-outlined" aria-hidden="true">architecture</span>
-          <span>Exportar .DXF</span>
+          <span>Plano .DXF INDAP</span>
         </button>
 
         <button id="btn-run-epanet" type="button" class="btn btn-primary">
           <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
-          <span>Calcular Red</span>
+          <span>Calcular Proyecto</span>
         </button>
 
-        <button id="btn-export-pdf-top" type="button" class="btn">
-          <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
-          <span>Cotización PDF</span>
+        <button id="btn-export-pdf-top" type="button" class="btn btn-cad">
+          <span class="material-symbols-outlined" aria-hidden="true">assignment_turned_in</span>
+          <span>Carpeta INDAP PDF</span>
         </button>
       </div>
     </div>
@@ -292,6 +292,27 @@
           </div>
         </section>
 
+        <!-- TARJETA CENTRAL: RESUMEN DISEÑO AGRONÓMICO Y AUDITORÍA NORMATIVA INDAP -->
+        <section id="indap-agronomic-card" class="surface-card card-pad indap-agro-card">
+          <div class="section-hdr">
+            <div>
+              <h2>Diseño Agronómico y Validación Técnica INDAP</h2>
+              <p class="section-sub">Pauta Oficial INDAP (RLAF / Aspersión) · INIA Intihuasi · Ley N° 18.450</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+              <span id="agro-method-pill" class="brand-tag">RLAF · Goteo 90%</span>
+              <button id="btn-open-indap-dossier" type="button" class="btn btn-sm btn-cad">
+                <span class="material-symbols-outlined" aria-hidden="true">description</span>
+                <span>Ver Cuadros INDAP 1–7</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="agro-kpi-grid" class="agro-kpi-grid"></div>
+
+          <div id="indap-checks-grid" class="indap-checks-grid" aria-label="Verificación normativa INDAP"></div>
+        </section>
+
         <!-- TABLA TÉCNICA EDITABLE DE BLOQUES / SUB-ÁREAS (Ingreso Libre por Fila) -->
         <section id="blocks-table-section" class="surface-card card-pad blocks-table-card">
           <div class="section-hdr">
@@ -364,64 +385,113 @@
           </div>
         </div>
 
-        <!-- PANEL PARAMÉTRICO ABIERTO POR ETAPA (Cero listas cerradas: todo editable) -->
+        <!-- PANEL PARAMÉTRICO ABIERTO POR ETAPA (Todo en Pesos Chilenos CLP + Pauta INDAP) -->
         <section id="engineering-vars-section" class="surface-card card-pad">
           <div class="section-hdr">
-            <h2>Ingreso de Variables de Ingeniería</h2>
+            <h2>Diseño Agronómico, Hidráulico y Costos CLP</h2>
             <span id="active-formula-pill" class="brand-tag">Darcy-Weisbach 2026</span>
           </div>
 
           <div class="step-panel-tabs" role="group" aria-label="Secciones de variables">
-            <button type="button" class="mini-step-btn" data-mini-step="step-1" aria-pressed="false">1. Bombeo/CAD</button>
-            <button type="button" class="mini-step-btn" data-mini-step="step-2" aria-pressed="false">2. Cultivo/Gotero</button>
-            <button type="button" class="mini-step-btn" data-mini-step="step-3" aria-pressed="true">3. Tuberías</button>
-            <button type="button" class="mini-step-btn" data-mini-step="step-4" aria-pressed="false">4. Diagnóstico</button>
+            <button type="button" class="mini-step-btn" data-mini-step="step-1" aria-pressed="false">1. Predio/UTM</button>
+            <button type="button" class="mini-step-btn" data-mini-step="step-2" aria-pressed="true">2. Agronomía</button>
+            <button type="button" class="mini-step-btn" data-mini-step="step-3" aria-pressed="false">3. Tuberías</button>
+            <button type="button" class="mini-step-btn" data-mini-step="step-4" aria-pressed="false">4. Costos CLP</button>
           </div>
 
-          <!-- PANEL ETAPA 1: TERRENO, ESCALA CAD Y CABEZAL DE BOMBEO -->
+          <!-- PANEL ETAPA 1: PREDIO, POSTULANTE INDAP, COORDENADAS UTM WGS84 Y FUENTE HÍDRICA -->
           <div id="panel-step-1" hidden>
             <fieldset class="vars-fieldset">
-              <legend>Plano Topográfico y Escala Métrica</legend>
+              <legend>Identificación Postulante INDAP y Ubicación UTM WGS84</legend>
               <div class="vars-grid">
                 <div class="field-group span-full">
-                  <label for="inp-proj-name">Nombre del Predio / Proyecto</label>
+                  <label for="inp-proj-name">Nombre del Proyecto INDAP</label>
                   <input id="inp-proj-name" type="text" class="txt-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-farmer-name">Agricultor / Postulante</label>
+                  <input id="inp-farmer-name" type="text" class="txt-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-farmer-rut">RUT Postulante</label>
+                  <input id="inp-farmer-rut" type="text" class="txt-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-comuna">Comuna / Localidad</label>
+                  <input id="inp-comuna" type="text" class="txt-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-region">Región</label>
+                  <input id="inp-region" type="text" class="txt-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-utm-e">UTM Este (m · WGS84)</label>
+                  <input id="inp-utm-e" type="number" step="1" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-utm-n">UTM Norte (m · WGS84)</label>
+                  <input id="inp-utm-n" type="number" step="1" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="select-utm-zone">Huso UTM Chile</label>
+                  <select id="select-utm-zone" class="control-select">
+                    <option value="19S">Huso 19S (Norte a Biobío/Araucanía)</option>
+                    <option value="18S">Huso 18S (Sur / Patagonia)</option>
+                  </select>
                 </div>
                 <div class="field-group">
                   <label for="inp-px-scale">Escala Plano (m/u)</label>
                   <input id="inp-px-scale" type="number" step="0.01" min="0.01" max="50" class="num-input">
                 </div>
-                <div class="field-group">
-                  <label for="inp-pump-elev">Cota Cabezal (m.s.n.m.)</label>
-                  <input id="inp-pump-elev" type="number" step="0.1" class="num-input">
-                </div>
                 <div class="field-group span-full">
                   <button id="btn-open-cad-step1" type="button" class="btn btn-cad" style="width:100%;">
                     <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
-                    <span>Importar Archivo AutoCAD (.DWG / .DXF) o GIS</span>
+                    <span>Importar Plano AutoCAD (.DWG / .DXF) o GIS</span>
                   </button>
                 </div>
               </div>
             </fieldset>
 
             <fieldset class="vars-fieldset">
-              <legend>Parámetros de Fuente, Bomba y Energía</legend>
+              <legend>Disponibilidad de Agua y Energía (Sección 3.1 y 3.5 INDAP)</legend>
               <div class="vars-grid">
                 <div class="field-group">
-                  <label for="inp-pump-pressure">Presión Bombeo (m.c.a.)</label>
-                  <input id="inp-pump-pressure" type="number" step="0.1" min="2" max="150" class="num-input">
+                  <label for="select-water-source">Fuente de Agua</label>
+                  <select id="select-water-source" class="control-select">
+                    <option value="pozo">Pozo Profundo / Puntera</option>
+                    <option value="noria">Pozo Noria / Zanja</option>
+                    <option value="canal">Canal / Estero Superficial</option>
+                    <option value="tranque">Tranque / Estanque Acumulación</option>
+                  </select>
                 </div>
                 <div class="field-group">
-                  <label for="inp-filter-loss">Pérdida Filtros (m.c.a.)</label>
-                  <input id="inp-filter-loss" type="number" step="0.05" min="0" max="20" class="num-input">
+                  <label for="inp-water-avail">Q Disponible Fuente (L/s)</label>
+                  <input id="inp-water-avail" type="number" step="0.1" min="0.1" max="500" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-pump-eff">Eficiencia Bomba (%)</label>
-                  <input id="inp-pump-eff" type="number" step="1" min="30" max="95" class="num-input">
+                  <label for="inp-pump-elev">Cota Cabezal (m.s.n.m.)</label>
+                  <input id="inp-pump-elev" type="number" step="0.1" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-kwh-cost">Tarifa Eléctrica (USD/kWh)</label>
-                  <input id="inp-kwh-cost" type="number" step="0.01" min="0.01" max="2" class="num-input">
+                  <label for="inp-well-dyn">Nivel Dinámico Pozo (m)</label>
+                  <input id="inp-well-dyn" type="number" step="0.1" min="0" max="250" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="select-energy-type">Suministro Energía</label>
+                  <select id="select-energy-type" class="control-select">
+                    <option value="Eléctrica Trifásica">Eléctrica Trifásica</option>
+                    <option value="Eléctrica Monofásica">Eléctrica Monofásica</option>
+                    <option value="Solar Fotovoltaica ERNC">Solar Fotovoltaica ERNC</option>
+                    <option value="Motobomba Combustión">Motobomba Combustión</option>
+                    <option value="Gravitacional">Gravitacional (Desnivel)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="select-automation">Control Operación</label>
+                  <select id="select-automation" class="control-select">
+                    <option value="automatico">Automático (Programador)</option>
+                    <option value="manual">Manual (Máx. 15 h/día INDAP)</option>
+                  </select>
                 </div>
               </div>
             </fieldset>
@@ -448,38 +518,111 @@
             </fieldset>
           </div>
 
-          <!-- PANEL ETAPA 2: CULTIVO, CLIMA FAO-56 Y VARIABLES DEL EMISOR -->
-          <div id="panel-step-2" hidden>
+          <!-- PANEL ETAPA 2: DISEÑO AGRONÓMICO OFICIAL INDAP / INIA -->
+          <div id="panel-step-2">
             <fieldset class="vars-fieldset">
-              <legend>Marco de Plantación y Demanda FAO-56</legend>
+              <legend>Método de Riego, Cultivo y Clima (Tablas 1 y 2 INDAP)</legend>
               <div class="vars-grid">
                 <div class="field-group span-full">
-                  <label for="select-crop">Cargar Preset de Cultivo ( o editar abajo libremente )</label>
-                  <select id="select-crop" class="control-select"></select>
+                  <label for="select-irrig-method">Método de Riego Oficial INDAP (Tabla 1 Eficiencia)</label>
+                  <select id="select-irrig-method" class="control-select"></select>
                 </div>
                 <div class="field-group span-full">
-                  <label for="inp-crop-name">Nombre Especie / Cultivo</label>
+                  <label for="select-crop">Cultivo Chileno (Tabla 2 / Tabla 4 INDAP — 19 especies)</label>
+                  <select id="select-crop" class="control-select"></select>
+                </div>
+                <div class="field-group">
+                  <label for="inp-crop-name">Nombre Especie</label>
                   <input id="inp-crop-name" type="text" class="txt-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-row-sp">Dist. entre Hileras (m)</label>
-                  <input id="inp-row-sp" type="number" step="0.1" min="0.3" max="20" class="num-input">
+                  <label for="inp-app-eff">Eficiencia Riego Ef (%)</label>
+                  <input id="inp-app-eff" type="number" step="1" min="40" max="98" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-plant-sp">Dist. sobre Hilera (m)</label>
-                  <input id="inp-plant-sp" type="number" step="0.1" min="0.1" max="20" class="num-input">
+                  <label for="inp-row-sp">Dist. Hileras dh (m)</label>
+                  <input id="inp-row-sp" type="number" step="0.1" min="0.3" max="25" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-et0">ET0 Clima (mm/día)</label>
-                  <input id="inp-et0" type="number" step="0.05" min="0.5" max="18" class="num-input">
+                  <label for="inp-plant-sp">Sobre Hilera dp (m)</label>
+                  <input id="inp-plant-sp" type="number" step="0.1" min="0.1" max="25" class="num-input">
                 </div>
                 <div class="field-group">
                   <label for="inp-kc">Coeficiente Cultivo Kc</label>
-                  <input id="inp-kc" type="number" step="0.01" min="0.1" max="1.6" class="num-input">
+                  <input id="inp-kc" type="number" step="0.01" min="0.15" max="1.6" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-app-eff">Efic. Aplicación (%)</label>
-                  <input id="inp-app-eff" type="number" step="1" min="50" max="99" class="num-input">
+                  <label for="inp-canopy-pct">% Cubrimiento Follaje</label>
+                  <input id="inp-canopy-pct" type="number" step="1" min="15" max="100" class="num-input">
+                </div>
+                <div class="field-group span-full">
+                  <label for="select-et0-mode">Fuente Evapotranspiración (Sección 3.3.1 INDAP / INIA)</label>
+                  <select id="select-et0-mode" class="control-select">
+                    <option value="cnr">Cartografía CNR / eSIIR (ET0 directo mm/día)</option>
+                    <option value="bandeja">Bandeja Evaporación Clase A (ET0 = EB × Kp)</option>
+                  </select>
+                </div>
+                <div id="wrap-et0-cnr" class="field-group">
+                  <label for="inp-et0">ET0 CNR-eSIIR (mm/día)</label>
+                  <input id="inp-et0" type="number" step="0.05" min="0.5" max="18" class="num-input">
+                </div>
+                <div id="wrap-pan-eb" class="field-group" hidden>
+                  <label for="inp-pan-eb">Evap. Bandeja EB (mm/d)</label>
+                  <input id="inp-pan-eb" type="number" step="0.1" min="0.5" max="22" class="num-input">
+                </div>
+                <div id="wrap-pan-kp" class="field-group" hidden>
+                  <label for="inp-pan-kp">Coef. Bandeja Kp (0.6–0.85)</label>
+                  <input id="inp-pan-kp" type="number" step="0.01" min="0.4" max="1.0" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-max-hours">Horas Disp. Día HDd (h)</label>
+                  <input id="inp-max-hours" type="number" step="0.5" min="2" max="24" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-freq-days">Frecuencia FR (días, 0=Auto)</label>
+                  <input id="inp-freq-days" type="number" step="1" min="0" max="30" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-wind-kmh">Viento (km/h, Aspersión)</label>
+                  <input id="inp-wind-kmh" type="number" step="1" min="0" max="80" class="num-input">
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="vars-fieldset">
+              <legend>Suelo y Capacidad de Estanque Hr (Tabla 2 CNR / INIA)</legend>
+              <div class="vars-grid">
+                <div class="field-group span-full">
+                  <label for="select-soil-texture">Textura de Suelo (Carga CC, PMP, Da, Vib y Bulbo)</label>
+                  <select id="select-soil-texture" class="control-select"></select>
+                </div>
+                <div class="field-group">
+                  <label for="inp-soil-cc">Cap. Campo CC (%)</label>
+                  <input id="inp-soil-cc" type="number" step="0.5" min="4" max="55" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-soil-pmp">Marchitez PMP (%)</label>
+                  <input id="inp-soil-pmp" type="number" step="0.5" min="1" max="40" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-soil-da">Densidad Da (g/cm³)</label>
+                  <input id="inp-soil-da" type="number" step="0.01" min="0.8" max="2.0" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-soil-pr">Prof. Radicular Pr (cm)</label>
+                  <input id="inp-soil-pr" type="number" step="5" min="15" max="250" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-soil-cr">Criterio Riego Cr (0–1)</label>
+                  <input id="inp-soil-cr" type="number" step="0.05" min="0.1" max="0.85" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-soil-vib">Infiltración Vib (mm/h)</label>
+                  <input id="inp-soil-vib" type="number" step="0.5" min="1" max="80" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-soil-wetd">Diám. Bulbo Mojado (m)</label>
+                  <input id="inp-soil-wetd" type="number" step="0.05" min="0.3" max="4.0" class="num-input">
                 </div>
                 <div class="field-group">
                   <label for="inp-em-plant">Emisores / Planta (#)</label>
@@ -489,34 +632,42 @@
             </fieldset>
 
             <fieldset class="vars-fieldset">
-              <legend>Ecuación Hidráulica del Emisor (q = k · P^x) y Lateral</legend>
+              <legend>Emisor / Aspersor (Cuadro 2 INDAP · Costo en $ CLP/m)</legend>
               <div class="vars-grid">
                 <div class="field-group span-full">
-                  <label for="select-emitter">Cargar Emisor Comercial ( o ingresar ficha técnica )</label>
+                  <label for="select-emitter">Catálogo Emisores / Cintas / Microaspersores / Aspersores</label>
                   <select id="select-emitter" class="control-select"></select>
                 </div>
                 <div class="field-group">
-                  <label for="inp-em-q">Caudal Nominal q (L/h)</label>
-                  <input id="inp-em-q" type="number" step="0.1" min="0.2" max="1000" class="num-input">
+                  <label for="inp-em-q">Descarga q (L/h)</label>
+                  <input id="inp-em-q" type="number" step="0.1" min="0.2" max="5000" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-em-pop">Presión Op. (m.c.a.)</label>
+                  <input id="inp-em-pop" type="number" step="0.5" min="4" max="60" class="num-input">
                 </div>
                 <div class="field-group">
                   <label for="inp-em-x">Exponente Descarga x</label>
-                  <input id="inp-em-x" type="number" step="0.01" min="0.0" max="0.85" class="num-input" title="0.00–0.05 Autocompensado PC | ~0.50 Turbulento">
+                  <input id="inp-em-x" type="number" step="0.01" min="0.0" max="0.85" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-em-sp">Dist. entre Emisores (m)</label>
-                  <input id="inp-em-sp" type="number" step="0.05" min="0.1" max="15" class="num-input">
+                  <label for="inp-em-sp">Dist. Emisores de (m)</label>
+                  <input id="inp-em-sp" type="number" step="0.05" min="0.1" max="25" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-em-lines">Laterales por Hilera (#)</label>
+                  <label for="inp-em-lines">Laterales / Hilera n</label>
                   <input id="inp-em-lines" type="number" step="1" min="1" max="6" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-lat-di">DI Lateral PE (mm)</label>
-                  <input id="inp-lat-di" type="number" step="0.1" min="8" max="63" class="num-input">
+                  <label for="inp-lat-di">DI Lateral (mm)</label>
+                  <input id="inp-lat-di" type="number" step="0.1" min="8" max="90" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-em-cv">CV Fabricación (0.01–0.15)</label>
+                  <label for="inp-em-rad">Radio Mojado (m)</label>
+                  <input id="inp-em-rad" type="number" step="0.1" min="0.3" max="30" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-em-cv">CV Fabricación</label>
                   <input id="inp-em-cv" type="number" step="0.005" min="0.005" max="0.25" class="num-input">
                 </div>
                 <div class="field-group">
@@ -524,23 +675,23 @@
                   <input id="inp-em-barb" type="number" step="0.01" min="0.01" max="0.55" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-lat-price">Costo Lateral (USD/m)</label>
-                  <input id="inp-lat-price" type="number" step="0.01" min="0.01" max="20" class="num-input">
+                  <label for="inp-lat-price-clp">Costo Lateral ($ CLP/m)</label>
+                  <input id="inp-lat-price-clp" type="number" step="10" min="20" max="50000" class="num-input">
                 </div>
               </div>
             </fieldset>
           </div>
 
-          <!-- PANEL ETAPA 3: TUBERÍAS, FRICCIÓN, TEMPERATURA Y FERTIRRIEGO -->
-          <div id="panel-step-3">
+          <!-- PANEL ETAPA 3: TUBERÍAS, FRICCIÓN Y COSTO MATRIZ EN CLP -->
+          <div id="panel-step-3" hidden>
             <fieldset class="vars-fieldset">
-              <legend>Modelo Físico de Fricción y Fluido</legend>
+              <legend>Modelo Hidráulico (Darcy 2026 vs. Hazen-Williams Ec. 9 INDAP)</legend>
               <div class="vars-grid">
                 <div class="field-group span-full">
                   <label for="select-method">Ecuación de Pérdida de Carga</label>
                   <select id="select-method" class="control-select">
                     <option value="darcy">Darcy-Weisbach + Colebrook-White (2026 Térmico)</option>
-                    <option value="hazen">Hazen-Williams Clásico (Comparativa WCADI 2004)</option>
+                    <option value="hazen">Hazen-Williams Oficial INDAP (Ec. 9 + Christiansen β=1.75)</option>
                   </select>
                 </div>
                 <div class="field-group">
@@ -553,7 +704,7 @@
                 </div>
                 <div class="field-group span-full" style="flex-direction:row;align-items:center;justify-content:space-between;background:var(--secondary-container);color:var(--on-secondary-container);padding:7px 10px;border-radius:8px;">
                   <div>
-                    <strong style="font-size:12.5px;display:block;">Fertirriego Venturi</strong>
+                    <strong style="font-size:12.5px;display:block;">Fertirriego Venturi en Cabezal</strong>
                     <span id="meta-viscosity" style="font-family:var(--font-mono);font-size:11px;"></span>
                   </div>
                   <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:inherit;font-weight:700;">
@@ -565,10 +716,10 @@
             </fieldset>
 
             <fieldset class="vars-fieldset">
-              <legend>Parámetros Abiertos de Tubería Matriz</legend>
+              <legend>Tubería Matriz (20 Presets Chilenos en $ CLP/m)</legend>
               <div class="vars-grid">
                 <div class="field-group span-full">
-                  <label for="select-pipe">Catálogo Comercial (17 Tuberías PVC-O / PVC / HDPE / Acero)</label>
+                  <label for="select-pipe">Catálogo PVC-O / PVC NCh399 / HDPE / Aluminio / LayFlat</label>
                   <select id="select-pipe" class="control-select"></select>
                 </div>
                 <div class="field-group">
@@ -576,7 +727,7 @@
                   <input id="inp-pipe-dn" type="number" step="1" min="16" max="1000" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-pipe-di">Diám. Interno Real DI (mm)</label>
+                  <label for="inp-pipe-di">Diám. Interno DI (mm)</label>
                   <input id="inp-pipe-di" type="number" step="0.1" min="12" max="1000" class="num-input">
                 </div>
                 <div class="field-group">
@@ -588,7 +739,7 @@
                   <input id="inp-pipe-eps" type="number" step="0.0005" min="0.0001" max="5" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-pipe-c">Coef. Hazen-Williams C</label>
+                  <label for="inp-pipe-c">Coef. Rugosidad C (Tabla 3)</label>
                   <input id="inp-pipe-c" type="number" step="1" min="60" max="165" class="num-input">
                 </div>
                 <div class="field-group">
@@ -600,69 +751,150 @@
                   <input id="inp-pipe-len" type="number" step="1" min="0" max="50000" class="num-input">
                 </div>
                 <div class="field-group">
-                  <label for="inp-pipe-price">Costo Matriz (USD/m)</label>
-                  <input id="inp-pipe-price" type="number" step="0.05" min="0.1" max="500" class="num-input">
+                  <label for="inp-pipe-price-clp">Costo Matriz ($ CLP/m)</label>
+                  <input id="inp-pipe-price-clp" type="number" step="50" min="100" max="500000" class="num-input">
                 </div>
               </div>
             </fieldset>
           </div>
 
-          <!-- PANEL ETAPA 4: AUDITORÍA NUMÉRICA EPANET 2.2 Y AJUSTE COSTOS -->
+          <!-- PANEL ETAPA 4: COSTOS EN PESOS CHILENOS ($ CLP), UF Y BONIFICACIÓN LEY 18.450 / INDAP -->
           <div id="panel-step-4" hidden>
             <fieldset class="vars-fieldset">
-              <legend>Diagnóstico Físico y Energético Convergente</legend>
-              <div id="diag-summary-grid" class="vars-grid" style="font-size:12px;"></div>
+              <legend>Programa Subsidio INDAP / CNR Ley N° 18.450 (CLP y UF)</legend>
+              <div class="vars-grid">
+                <div class="field-group span-full">
+                  <label for="select-indap-program">Tramo / Programa de Postulación</label>
+                  <select id="select-indap-program" class="control-select"></select>
+                </div>
+                <div class="field-group">
+                  <label for="inp-uf-clp">Valor UF Referencia ($ CLP)</label>
+                  <input id="inp-uf-clp" type="number" step="50" min="20000" max="100000" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-subsidy-pct">% Bonificación Solicitada</label>
+                  <input id="inp-subsidy-pct" type="number" step="1" min="0" max="95" class="num-input">
+                </div>
+                <div class="field-group span-full" style="flex-direction:row;align-items:center;justify-content:space-between;background:var(--surface-lowest);padding:7px 10px;border-radius:7px;border:1px solid var(--outline-variant);">
+                  <span style="font-size:12px;font-weight:600;">Postular con IVA 19% incluido (Pequeño Productor INDAP)</span>
+                  <input id="check-include-iva" type="checkbox" checked style="width:18px;height:18px;">
+                </div>
+              </div>
             </fieldset>
 
             <fieldset class="vars-fieldset">
-              <legend>Partida Cabezal, Válvulas y Mano de Obra</legend>
+              <legend>Partidas de Inversión Editables en Pesos Chilenos ($ CLP)</legend>
               <div class="vars-grid">
-                <div class="field-group span-full">
-                  <label for="inp-valves-cost">Costo Base Válvulas + Cabezal + Venturi (USD)</label>
-                  <input id="inp-valves-cost" type="number" step="10" min="0" max="500000" class="num-input">
+                <div class="field-group">
+                  <label for="inp-cost-pump-clp">Unidad Bombeo ($ CLP)</label>
+                  <input id="inp-cost-pump-clp" type="number" step="10000" min="0" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-cost-head-clp">Cabezal y Filtros ($ CLP)</label>
+                  <input id="inp-cost-head-clp" type="number" step="10000" min="0" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-cost-valves-clp">Válvulas y Terciarias ($ CLP)</label>
+                  <input id="inp-cost-valves-clp" type="number" step="10000" min="0" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-cost-trench-clp">Zanja y Montaje ($ CLP/m)</label>
+                  <input id="inp-cost-trench-clp" type="number" step="100" min="0" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-cost-consult-clp">Consultoría INDAP ($ CLP)</label>
+                  <input id="inp-cost-consult-clp" type="number" step="10000" min="0" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-kwh-clp">Electricidad ($ CLP/kWh)</label>
+                  <input id="inp-kwh-clp" type="number" step="5" min="20" max="1000" class="num-input">
                 </div>
               </div>
+            </fieldset>
+
+            <fieldset class="vars-fieldset">
+              <legend>Carga Dinámica (Cuadro 7 INDAP: ADT, Hcab y Hs)</legend>
+              <div class="vars-grid">
+                <div class="field-group">
+                  <label for="inp-pump-pressure">P. Bombeo Operación (mca)</label>
+                  <input id="inp-pump-pressure" type="number" step="0.1" min="2" max="150" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-filter-loss">Pérdida Cabezal Hcab (mca)</label>
+                  <input id="inp-filter-loss" type="number" step="0.1" min="0" max="25" class="num-input" title="INDAP: Filtros malla/anillas 3–5 mca, Arena 1–3 mca, Venturi 5–8 mca">
+                </div>
+                <div class="field-group">
+                  <label for="inp-singular-loss">Pérdida Singular Hs (mca)</label>
+                  <input id="inp-singular-loss" type="number" step="0.1" min="0" max="20" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-pump-eff">Eficiencia Bomba (%)</label>
+                  <input id="inp-pump-eff" type="number" step="1" min="30" max="95" class="num-input">
+                </div>
+              </div>
+              <div id="diag-summary-grid" class="vars-grid" style="font-size:11.8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--outline-variant);"></div>
             </fieldset>
           </div>
         </section>
 
-        <!-- TARJETA PRESUPUESTO BOM Y ENTREGABLES CAD / EPANET -->
+        <!-- TARJETA PRESUPUESTO EN PESOS CHILENOS ($ CLP / UF), SUBSIDIO INDAP Y ENTREGABLES -->
         <article id="bom-card" class="surface-card card-pad">
           <div class="section-hdr" style="margin-bottom:4px;">
             <div>
-              <h2>Presupuesto y Entregables</h2>
-              <p class="section-sub">Cubicación dinámica desde variables y geometría CAD</p>
+              <h2>Presupuesto INDAP ($ CLP y UF)</h2>
+              <p id="bom-program-subtitle" class="section-sub">Bonificación Estatal Ley N° 18.450 / PRI INDAP</p>
             </div>
-            <span id="bom-total-badge" style="font-family:var(--font-headline);font-weight:700;font-size:15.5px;color:var(--primary);" class="tabular-nums">BOM: $1,840 USD</span>
+            <span id="bom-total-badge" style="font-family:var(--font-headline);font-weight:700;font-size:15.5px;color:var(--primary);" class="tabular-nums">$7.450.000</span>
+          </div>
+
+          <div class="indap-subsidy-banner">
+            <div>
+              <span class="sub-lbl">Bonificación INDAP/CNR (<span id="bom-sub-pct">90</span>%)</span>
+              <strong id="bom-sub-clp" class="tabular-nums" style="color:var(--success);">$6.705.000</strong>
+              <span id="bom-sub-uf" class="sub-uf tabular-nums">174,16 UF</span>
+            </div>
+            <div style="text-align:right;">
+              <span class="sub-lbl">Aporte Agricultor</span>
+              <strong id="bom-farmer-clp" class="tabular-nums">$745.000</strong>
+              <span id="bom-farmer-uf" class="sub-uf tabular-nums">19,35 UF</span>
+            </div>
           </div>
 
           <div class="bom-list">
             <div class="bom-row">
+              <span id="bom-row-pump-name">Impulsión + Cabezal y Filtraje</span>
+              <span id="bom-row-pump-cost" class="bom-price">$1.470.000</span>
+            </div>
+            <div class="bom-row">
               <span id="bom-row-pipe-name">Tubería Matriz (240 m)</span>
-              <span id="bom-row-pipe-cost" class="bom-price">$720 USD</span>
+              <span id="bom-row-pipe-cost" class="bom-price">$1.020.000</span>
             </div>
             <div class="bom-row">
-              <span id="bom-row-lat-name">Laterales de Riego (5,700 m)</span>
-              <span id="bom-row-lat-cost" class="bom-price">$685 USD</span>
+              <span id="bom-row-lat-name">Laterales y Emisores (5.700 m)</span>
+              <span id="bom-row-lat-cost" class="bom-price">$2.565.000</span>
             </div>
             <div class="bom-row">
-              <span id="bom-row-valves-name">Válvulas Hidráulicas + Fitting + Venturi</span>
-              <span id="bom-row-valves-cost" class="bom-price">$435 USD</span>
+              <span id="bom-row-valves-name">Válvulas, Zanjas, Montaje y Consultoría</span>
+              <span id="bom-row-valves-cost" class="bom-price">$1.882.800</span>
+            </div>
+            <div class="bom-row" style="font-size:11.5px;color:var(--on-surface-variant);">
+              <span id="bom-row-iva-label">IVA (19%) · Costo/ha</span>
+              <span id="bom-row-iva-cost" class="bom-price">$1.318.000</span>
             </div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-            <button id="btn-download-inp" type="button" class="btn btn-sm">
-              <span class="material-symbols-outlined" aria-hidden="true">download</span>
-              <span>EPANET .INP</span>
+            <button id="btn-export-pdf-bom" type="button" class="btn btn-primary" style="grid-column:1 / -1;">
+              <span class="material-symbols-outlined" aria-hidden="true">assignment_turned_in</span>
+              <span>Abrir Carpeta Oficial INDAP (Cuadros 1–7 + PDF)</span>
             </button>
             <button id="btn-download-dxf" type="button" class="btn btn-sm">
               <span class="material-symbols-outlined" aria-hidden="true">architecture</span>
-              <span>AutoCAD .DXF</span>
+              <span>Plano .DXF INDAP</span>
             </button>
-            <button id="btn-export-pdf-bom" type="button" class="btn btn-primary" style="grid-column:1 / -1;">
-              <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
-              <span>Abrir Memoria y Cotización PDF</span>
+            <button id="btn-download-inp" type="button" class="btn btn-sm">
+              <span class="material-symbols-outlined" aria-hidden="true">download</span>
+              <span>EPANET 2.2 .INP</span>
             </button>
           </div>
         </article>
@@ -743,29 +975,33 @@
     </div>
   </dialog>
 
-  <!-- MODAL NATIVO <dialog>: COTIZACIÓN EJECUTIVA & MEMORIA PDF -->
-  <dialog id="quote-dialog" closedby="any" aria-labelledby="quote-dialog-title">
+  <!-- MODAL NATIVO <dialog>: CARPETA TÉCNICA OFICIAL INDAP (CUADROS 1–7 + PRESUPUESTO CLP/UF LEY 18.450) -->
+  <dialog id="quote-dialog" class="indap-dossier-dialog" closedby="any" aria-labelledby="quote-dialog-title">
     <div class="dialog-inner">
       <div class="dialog-hdr">
         <div>
-          <h1 id="quote-dialog-title">RiegoApp — Memoria de Cálculo Hidráulico y Cotización BOM</h1>
-          <p class="section-sub">Resumen auditable de parámetros ingresados, bloques y cubicación</p>
+          <h1 id="quote-dialog-title">Carpeta Técnica y Presupuesto Oficial INDAP — Ministerio de Agricultura</h1>
+          <p class="section-sub">Anexos Técnicos RLAF / Aspersión (Cuadros Oficiales 1 al 7) · Presupuesto en Pesos Chilenos ($ CLP) y UF · Ley N° 18.450</p>
         </div>
         <form method="dialog" class="no-print">
           <button type="submit" class="icon-btn" aria-label="Cerrar ventana">✕</button>
         </form>
       </div>
 
-      <div id="quote-modal-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+      <div id="quote-modal-body" style="display:flex;flex-direction:column;gap:14px;"></div>
 
       <div class="no-print" style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--outline-variant);">
         <button id="btn-download-geojson" type="button" class="btn">
           <span class="material-symbols-outlined" aria-hidden="true">map</span>
           <span>Descargar GeoJSON</span>
         </button>
+        <button id="btn-download-dxf-modal" type="button" class="btn">
+          <span class="material-symbols-outlined" aria-hidden="true">architecture</span>
+          <span>Descargar Plano .DXF INDAP</span>
+        </button>
         <button id="btn-print-quote" type="button" class="btn btn-primary">
           <span class="material-symbols-outlined" aria-hidden="true">print</span>
-          <span>Imprimir / Guardar PDF</span>
+          <span>Imprimir / Guardar Carpeta INDAP PDF</span>
         </button>
       </div>
     </div>

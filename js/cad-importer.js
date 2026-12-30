@@ -824,10 +824,14 @@ export function applyCadToProjectState(parsedCad, layerRoles, unitScaleMeters, p
    GENERADOR DXF MULTICAPA (Ejemplo AutoCAD + Exportación Red Diseñada)
    ========================================================================== */
 
-export function exportProjectToDxf(state, sim) {
+export function exportProjectToDxf(state, sim, agro = null) {
   const scale = state.pxToMeters || 0.541;
   const toWorldX = (px) => (px * scale).toFixed(3);
   const toWorldY = (py) => ((410 - py) * scale).toFixed(3);
+  const addText = (layer, wx, wy, h, str) =>
+    `0\nTEXT\n8\n${layer}\n10\n${Number(wx).toFixed(2)}\n20\n${Number(wy).toFixed(2)}\n30\n0\n40\n${h}\n1\n${String(str).replace(/[\r\n]+/g, " ")}\n`;
+  const addBox = (layer, x1, y1, x2, y2) =>
+    `0\nLWPOLYLINE\n8\n${layer}\n90\n4\n70\n1\n10\n${x1.toFixed(2)}\n20\n${y1.toFixed(2)}\n10\n${x2.toFixed(2)}\n20\n${y1.toFixed(2)}\n10\n${x2.toFixed(2)}\n20\n${y2.toFixed(2)}\n10\n${x1.toFixed(2)}\n20\n${y2.toFixed(2)}\n`;
 
   let out = "0\nSECTION\n2\nENTITIES\n";
 
@@ -838,20 +842,77 @@ export function exportProjectToDxf(state, sim) {
     for (const [px, py] of pts) {
       out += `10\n${toWorldX(px)}\n20\n${toWorldY(py)}\n`;
     }
-    out += `0\nTEXT\n8\nTEXTOS_HIDRAULICOS\n10\n${toWorldX(b.labelPos.x)}\n20\n${toWorldY(b.labelPos.y)}\n30\n0\n40\n3.2\n1\n${b.name} (${b.areaHa} ha - EU ${b.euPct}% - Pmin ${b.pMinMca} mca)\n`;
+    out += addText("TEXTOS_HIDRAULICOS", toWorldX(b.labelPos.x), toWorldY(b.labelPos.y), 3.0, `${b.name} (${b.areaHa} ha - EU ${b.euPct}% - Pmin ${b.pMinMca} mca - Q ${b.flowLs} L/s)`);
   }
 
-  // 2. Tubería Matriz
+  // 2. Tubería Matriz identificada con Diámetro, Longitud y PN (Exigencia Pauta Planos INDAP Pág. 11)
   const mPts = [state.pumpNode, state.valves.V2, state.valves.V1];
   out += `0\nLWPOLYLINE\n8\nTUBERIA_MATRIZ\n90\n${mPts.length}\n70\n0\n38\n${state.pumpNode.elevM}\n`;
   for (const p of mPts) {
     out += `10\n${toWorldX(p.x)}\n20\n${toWorldY(p.y)}\n`;
   }
+  out += addText(
+    "TUBERIA_MATRIZ",
+    toWorldX((state.pumpNode.x + state.valves.V2.x) / 2),
+    toWorldY((state.pumpNode.y + state.valves.V2.y) / 2),
+    2.6,
+    `MATRIZ ${sim.pipe.shortName} DN ${sim.pipe.nominalMm}mm PN${sim.pipe.pnBar} L=${sim.bom.mainlineMeters}m`
+  );
 
-  // 3. Nodos Válvulas y Cabezal
+  // 3. Nodos Válvulas y Centro de Control / Cabezal UTM WGS84
   for (const [id, v] of Object.entries(state.valves)) {
     out += `0\nCIRCLE\n8\nVALVULAS\n10\n${toWorldX(v.x)}\n20\n${toWorldY(v.y)}\n30\n0\n40\n2.0\n`;
-    out += `0\nTEXT\n8\nVALVULAS\n10\n${toWorldX(v.x + 6)}\n20\n${toWorldY(v.y - 4)}\n30\n0\n40\n2.5\n1\n${id}\n`;
+    out += addText("VALVULAS", toWorldX(v.x + 6), toWorldY(v.y - 4), 2.5, `VALVULA ${id}`);
+  }
+
+  const indapMeta = state.indap || {};
+  const utmText = `CABEZAL CONTROL UTM WGS84: E ${indapMeta.utmEastM || 291450} / N ${indapMeta.utmNorthM || 6358120} (Huso ${indapMeta.utmZone || "19S"})`;
+  out += `0\nCIRCLE\n8\nCABEZAL_CONTROL\n10\n${toWorldX(state.pumpNode.x)}\n20\n${toWorldY(state.pumpNode.y)}\n30\n0\n40\n2.8\n`;
+  out += addText("CABEZAL_CONTROL", toWorldX(state.pumpNode.x + 6), toWorldY(state.pumpNode.y), 2.4, utmText);
+
+  // 4. Flecha Norte Oficial (Exigencia Pauta Planos INDAP Pág. 11)
+  const nx = 650 * scale;
+  const ny = 385 * scale;
+  out += `0\nLWPOLYLINE\n8\nINDAP_NORTE_SIMBOLOGIA\n90\n3\n70\n0\n10\n${(nx - 3).toFixed(2)}\n20\n${(ny - 6).toFixed(2)}\n10\n${nx.toFixed(2)}\n20\n${(ny + 6).toFixed(2)}\n10\n${(nx + 3).toFixed(2)}\n20\n${(ny - 6).toFixed(2)}\n`;
+  out += addText("INDAP_NORTE_SIMBOLOGIA", nx - 1.5, ny + 8, 4.0, "N");
+
+  // 5. Cuadros Oficiales INDAP (Cuadro 1 Agronómico, Cuadro 2 Emisor y Cuadro 7 Hidráulico + Presupuesto CLP)
+  if (agro) {
+    const bx = 710 * scale;
+    let cy = 395 * scale;
+    out += addBox("INDAP_CUADROS_OFICIALES", bx - 4, 15 * scale, bx + 215, 405 * scale);
+    out += addText("INDAP_CUADROS_OFICIALES", bx, cy, 3.4, `PROYECTO INDAP: ${state.projectName} | POSTULANTE: ${indapMeta.farmerName || "N/A"} (${indapMeta.comuna || "Chile"})`);
+    cy -= 7;
+    out += addText("INDAP_CUADROS_OFICIALES", bx, cy, 2.7, "CUADRO 1 INDAP - RESUMEN DISENO AGRONOMICO:");
+    cy -= 5;
+    for (const r of agro.cuadro1Rows) {
+      out += addText(
+        "INDAP_CUADROS_OFICIALES",
+        bx,
+        cy,
+        2.3,
+        `${r.sector} | ${r.bloque} | ${r.cultivo} | Kc=${r.kc} | ETc=${r.demandaEtcMmDia} mm/d | q=${r.qEmisorLh} L/h | Sup=${r.superficieHa} ha | Pp=${r.ppMmH} mm/h | TR=${r.tiempoRiegoH} h`
+      );
+      cy -= 4.5;
+    }
+    cy -= 3;
+    const c2 = agro.cuadro2Emitter;
+    out += addText("INDAP_CUADROS_OFICIALES", bx, cy, 2.7, "CUADRO 2 INDAP - DATOS DEL EMISOR:");
+    cy -= 4.8;
+    out += addText("INDAP_CUADROS_OFICIALES", bx, cy, 2.3, `Modelo: ${c2.modelo} | Boquilla: ${c2.boquillaMm} | P.Op: ${c2.presionOpBar} Bar (${c2.presionOpMca} mca) | q=${c2.descargaLh} L/h | K=${c2.coeficienteK} | x=${c2.exponenteX}`);
+    cy -= 7;
+    const c7 = agro.cuadro7ResumenHidraulico;
+    out += addText("INDAP_CUADROS_OFICIALES", bx, cy, 2.7, "CUADRO 7 INDAP - RESUMEN DISENO HIDRAULICO:");
+    cy -= 4.8;
+    out += addText("INDAP_CUADROS_OFICIALES", bx, cy, 2.3, `Sup=${c7.superficieHa} ha | Pin=${c7.pInM} m | Hf=${c7.hfRedM} m | Hs=${c7.hsSingularesM} m | Hcab=${c7.hCabezalM} m | ADT=${c7.adtRequeridaM} m | Q=${c7.caudalM3h} m3/h (${c7.caudalLs} L/s)`);
+    cy -= 7;
+    out += addText(
+      "INDAP_CUADROS_OFICIALES",
+      bx,
+      cy,
+      2.6,
+      `PRESUPUESTO TOTAL: $${agro.budgetClp.totalPostuladoClp.toLocaleString("es-CL")} CLP (${agro.budgetClp.totalPostuladoUf} UF) | BONIFICACION INDAP/CNR (${agro.budgetClp.requestedSubsidyPct}%): $${agro.budgetClp.bonificacionEstatalClp.toLocaleString("es-CL")} CLP`
+    );
   }
 
   out += "0\nENDSEC\n0\nEOF\n";

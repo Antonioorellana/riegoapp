@@ -1,4 +1,4 @@
-const CACHE_NAME = "riegoapp-offline-v4";
+const CACHE_NAME = "riegoapp-offline-v5";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const ASSETS = [
   "./styles/app.css",
   "./js/project-data.js",
   "./js/hydraulics-engine.js",
+  "./js/agronomy-indap.js",
   "./js/cad-importer.js",
   "./js/app.js",
   "./manifest.webmanifest"

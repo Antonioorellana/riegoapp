@@ -14,6 +14,14 @@ import {
   generateEpanetInp
 } from "./hydraulics-engine.js";
 import {
+  IRRIGATION_METHODS_INDAP,
+  SOIL_TEXTURES_INDAP,
+  INDAP_SUBSIDY_PROGRAMS,
+  runAgronomicAndIndapDesign,
+  formatClp,
+  formatUf
+} from "./agronomy-indap.js";
+import {
   parseCadOrGisFile,
   parseAsciiDxf,
   applyCadToProjectState,
@@ -30,7 +38,6 @@ function loadState() {
     if (!raw) return { ...structuredClone(DEFAULT_PROJECT_STATE), postureSchema: "v2.1" };
     const parsed = JSON.parse(raw);
     const base = structuredClone(DEFAULT_PROJECT_STATE);
-    // Desbloquear usuarios que habían quedado atrapados en vista "mobile" en v2.0
     let safePosture = parsed.postureSchema === "v2.1" ? (parsed.viewPosture || "auto") : "auto";
     if (safePosture === "guided") safePosture = "tablet";
     if (!["auto", "mobile", "tablet", "studio"].includes(safePosture)) safePosture = "auto";
@@ -39,6 +46,9 @@ function loadState() {
       ...parsed,
       viewPosture: safePosture,
       postureSchema: "v2.1",
+      indap: { ...base.indap, ...(parsed.indap || {}) },
+      soilParams: { ...base.soilParams, ...(parsed.soilParams || {}) },
+      financialClp: { ...base.financialClp, ...(parsed.financialClp || {}) },
       pipeParams: { ...base.pipeParams, ...(parsed.pipeParams || {}) },
       emitterParams: { ...base.emitterParams, ...(parsed.emitterParams || {}) },
       cropParams: { ...base.cropParams, ...(parsed.cropParams || {}) },
@@ -52,6 +62,7 @@ function loadState() {
 
 let state = loadState();
 let latestSim = runHydraulicSimulation(state);
+let latestAgro = runAgronomicAndIndapDesign(state, latestSim);
 let draggingNode = null; // { type: 'valve'|'pump', id }
 let isPanning = false;
 let panStart = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -465,7 +476,9 @@ function syncStepVisibility() {
 
 function renderAll() {
   latestSim = runHydraulicSimulation(state);
+  latestAgro = runAgronomicAndIndapDesign(state, latestSim);
   const sim = latestSim;
+  const agro = latestAgro;
 
   const normalizedPosture = state.viewPosture === "guided" ? "tablet" : (state.viewPosture || "auto");
   state.viewPosture = normalizedPosture;
@@ -489,9 +502,9 @@ function renderAll() {
     ? `Plano CAD Activo: ${state.cadOverlay.sourceFile} (${state.cadOverlay.format})`
     : "Plano Vectorial Interactivo de Bloques y Curvas";
 
-  document.getElementById("climate-badge-text").textContent = `FAO-56: ETc ${sim.etcMmDay} mm/día`;
+  document.getElementById("climate-badge-text").textContent = `ETc ${agro.etcMmDay} mm/d · LB ${agro.grossDepthLbMm} mm · TR ${agro.irrigationTimePerShiftH} h`;
   document.getElementById("active-formula-pill").textContent =
-    state.frictionMethod === "hazen" ? `Hazen-Williams (C=${sim.pipe.hazenC})` : "Darcy-Weisbach 2026";
+    state.frictionMethod === "hazen" ? `Hazen-Williams INDAP (C=${sim.pipe.hazenC})` : "Darcy-Weisbach 2026";
 
   const syncBadge = document.getElementById("sync-status-btn");
   const pendingCount = (state.outboxQueue || []).filter((e) => e.ts.includes("Offline")).length;
@@ -564,36 +577,126 @@ function renderAll() {
     if (icon) icon.textContent = on ? "visibility" : "visibility_off";
   });
 
-  // Sincronizar TODOS los inputs numéricos abiertos
-  setInputValIfUnfocused("inp-px-scale", state.pxToMeters);
-  setInputValIfUnfocused("inp-pump-elev", state.pumpNode.elevM);
-  setInputValIfUnfocused("inp-pump-pressure", state.pumpPressureMca);
-  setInputValIfUnfocused("inp-pump-p-quick", state.pumpPressureMca);
-  setInputValIfUnfocused("inp-filter-loss", state.headFilterLossMca);
-  setInputValIfUnfocused("inp-pump-eff", state.pumpEfficiencyPct);
-  setInputValIfUnfocused("inp-kwh-cost", state.energyCostUsdKwh);
+  // Resumen Central Diseño Agronómico y Semáforos Normativos INDAP
+  const agroMethodPill = document.getElementById("agro-method-pill");
+  if (agroMethodPill) {
+    agroMethodPill.textContent = `${agro.methodObj.label.split("(")[0].trim()} · Ef ${agro.appEffPct}%`;
+  }
+  const agroKpiGrid = document.getElementById("agro-kpi-grid");
+  if (agroKpiGrid) {
+    agroKpiGrid.innerHTML = `
+      <div class="agro-kpi-box">
+        <small>ETc Máx. (Ec. 1)</small>
+        <strong>${agro.etcMmDay} mm/día</strong>
+        <span>ET0 ${agro.effectiveEt0MmDay} × Kc ${sim.crop.kcPeak}</span>
+      </div>
+      <div class="agro-kpi-box">
+        <small>Estanque Suelo Hr</small>
+        <strong>${agro.netDepthTankMm} mm</strong>
+        <span>FR: ${agro.frequencyDays} d (máx ${agro.maxTheoreticalFreqDays} d)</span>
+      </div>
+      <div class="agro-kpi-box">
+        <small>Lámina Bruta LB</small>
+        <strong>${agro.grossDepthLbMm} mm</strong>
+        <span>${agro.grossDemandPlantLDay} L/planta/día</span>
+      </div>
+      <div class="agro-kpi-box">
+        <small>Precipitación Pp</small>
+        <strong>${agro.precipMmH} mm/h</strong>
+        <span>Vib suelo: ${agro.vibMmH} mm/h</span>
+      </div>
+      <div class="agro-kpi-box">
+        <small>Tiempo Riego TR</small>
+        <strong>${agro.irrigationTimePerShiftH} h/turno</strong>
+        <span>Jornada: ${agro.totalOperatingHoursDay} h/día (máx ${agro.maxShiftsPerDay} post.)</span>
+      </div>
+      <div class="agro-kpi-box">
+        <small>Suelo Mojado PSM</small>
+        <strong>${agro.wettedSoilPct}%</strong>
+        <span>${agro.actualEmittersPerPlant} em/pl (${agro.plantsPerHa} pl/ha)</span>
+      </div>
+    `;
+  }
+  const checksGrid = document.getElementById("indap-checks-grid");
+  if (checksGrid) {
+    checksGrid.innerHTML = agro.complianceChecks
+      .map(
+        (c) => `
+        <div class="indap-check-item ${c.ok ? "is-ok" : "is-warn"}">
+          <span style="font-weight:800;">${c.ok ? "✔" : "⚠"}</span>
+          <div>
+            <strong style="display:block;">${c.label}</strong>
+            <span>${c.detail}</span>
+          </div>
+        </div>`
+      )
+      .join("");
+  }
 
+  // Sincronizar TODOS los inputs abiertos (Etapas 1 a 4 en CLP y unidades INDAP)
+  setInputValIfUnfocused("inp-farmer-name", state.indap.farmerName);
+  setInputValIfUnfocused("inp-farmer-rut", state.indap.farmerRut);
+  setInputValIfUnfocused("inp-comuna", state.indap.comuna);
+  setInputValIfUnfocused("inp-region", state.indap.region);
+  setInputValIfUnfocused("inp-utm-e", state.indap.utmEastM);
+  setInputValIfUnfocused("inp-utm-n", state.indap.utmNorthM);
+  document.getElementById("select-utm-zone").value = state.indap.utmZone || "19S";
+  setInputValIfUnfocused("inp-px-scale", state.pxToMeters);
+  document.getElementById("select-water-source").value = state.indap.waterSourceType || "pozo";
+  setInputValIfUnfocused("inp-water-avail", state.indap.waterAvailableLs);
+  setInputValIfUnfocused("inp-pump-elev", state.pumpNode.elevM);
+  setInputValIfUnfocused("inp-well-dyn", state.indap.dynamicLevelM);
+  document.getElementById("select-energy-type").value = state.indap.energyType || "Eléctrica Trifásica";
+  document.getElementById("select-automation").value = state.indap.automationMode || "automatico";
+
+  // Etapa 2 Agronomía INDAP
+  document.getElementById("select-irrig-method").value = state.irrigationMethod || "goteo";
   document.getElementById("select-crop").value = state.cropId;
   setInputValIfUnfocused("inp-crop-name", state.cropParams.name);
+  setInputValIfUnfocused("inp-app-eff", state.cropParams.appEfficiencyPct);
   setInputValIfUnfocused("inp-row-sp", state.cropParams.rowSpacingM);
   setInputValIfUnfocused("inp-plant-sp", state.cropParams.plantSpacingM);
-  setInputValIfUnfocused("inp-et0", state.et0MmDay);
   setInputValIfUnfocused("inp-kc", state.cropParams.kcPeak);
-  setInputValIfUnfocused("inp-app-eff", state.cropParams.appEfficiencyPct);
+  setInputValIfUnfocused("inp-canopy-pct", state.cropParams.canopyCoverPct ?? 90);
+
+  const isPanMode = (state.indap.et0SourceMode || "cnr") === "bandeja";
+  document.getElementById("select-et0-mode").value = isPanMode ? "bandeja" : "cnr";
+  document.getElementById("wrap-et0-cnr").hidden = isPanMode;
+  document.getElementById("wrap-pan-eb").hidden = !isPanMode;
+  document.getElementById("wrap-pan-kp").hidden = !isPanMode;
+  setInputValIfUnfocused("inp-et0", state.et0MmDay);
+  setInputValIfUnfocused("inp-pan-eb", state.indap.panEvapMmDay);
+  setInputValIfUnfocused("inp-pan-kp", state.indap.panKp);
+  setInputValIfUnfocused("inp-max-hours", state.maxHoursDay);
+  setInputValIfUnfocused("inp-freq-days", state.indap.irrigationFrequencyDays);
+  setInputValIfUnfocused("inp-wind-kmh", state.indap.windSpeedKmh);
+
+  document.getElementById("select-soil-texture").value = state.soilTextureId || "franco";
+  setInputValIfUnfocused("inp-soil-cc", state.soilParams.ccPct);
+  setInputValIfUnfocused("inp-soil-pmp", state.soilParams.pmpPct);
+  setInputValIfUnfocused("inp-soil-da", state.soilParams.daGcm3);
+  setInputValIfUnfocused("inp-soil-pr", state.soilParams.rootDepthCm);
+  setInputValIfUnfocused("inp-soil-cr", state.soilParams.depletionCr);
+  setInputValIfUnfocused("inp-soil-vib", state.soilParams.vibMmH);
+  setInputValIfUnfocused("inp-soil-wetd", state.soilParams.wettedDiamM);
   setInputValIfUnfocused("inp-em-plant", state.cropParams.emittersPerPlant);
 
   document.getElementById("select-emitter").value = state.emitterId;
   setInputValIfUnfocused("inp-em-q", state.emitterParams.qNominalLh);
+  setInputValIfUnfocused("inp-em-pop", state.emitterParams.opPressureMca ?? 12);
   setInputValIfUnfocused("inp-em-x", state.emitterParams.exponentX);
   setInputValIfUnfocused("inp-em-sp", state.emitterParams.spacingM);
   setInputValIfUnfocused("inp-em-lines", state.emitterParams.linesPerRow);
   setInputValIfUnfocused("inp-lat-di", state.emitterParams.lateralInnerMm);
+  setInputValIfUnfocused("inp-em-rad", state.emitterParams.wettedRadiusM ?? 0.65);
   setInputValIfUnfocused("inp-em-cv", state.emitterParams.cvMfg);
   setInputValIfUnfocused("inp-em-barb", state.emitterParams.barbIndex);
-  setInputValIfUnfocused("inp-lat-price", state.emitterParams.lateralPriceUsdM);
+  setInputValIfUnfocused("inp-lat-price-clp", state.emitterParams.lateralPriceClpM ?? 450);
 
+  // Etapa 3 Tuberías en CLP
   document.getElementById("select-method").value = state.frictionMethod;
   setInputValIfUnfocused("inp-water-temp", state.waterTempC);
+  setInputValIfUnfocused("inp-pump-p-quick", state.pumpPressureMca);
   document.getElementById("check-fertigation").checked = state.fertigationActive;
   document.getElementById("meta-viscosity").textContent = `ν = ${(sim.viscosityNu * 1e6).toFixed(3)} mm²/s · Re = ${sim.reynoldsMain.toLocaleString("es-CL")}`;
 
@@ -605,17 +708,35 @@ function renderAll() {
   setInputValIfUnfocused("inp-pipe-c", state.pipeParams.hazenC);
   setInputValIfUnfocused("inp-pipe-cel", state.pipeParams.waveCelerityMs);
   setInputValIfUnfocused("inp-pipe-len", state.mainlineLengthOverrideM);
-  setInputValIfUnfocused("inp-pipe-price", state.pipeParams.priceUsdM);
-  setInputValIfUnfocused("inp-valves-cost", state.valvesFittingsBaseUsd);
+  setInputValIfUnfocused("inp-pipe-price-clp", state.pipeParams.priceClpM ?? 4250);
 
-  // Panel Diagnóstico Paso 4
+  // Etapa 4 Costos en Pesos Chilenos ($ CLP) y Ley 18.450
+  document.getElementById("select-indap-program").value = state.financialClp.programId || "indap-pri";
+  setInputValIfUnfocused("inp-uf-clp", state.financialClp.ufValueClp);
+  setInputValIfUnfocused("inp-subsidy-pct", agro.budgetClp.requestedSubsidyPct);
+  document.getElementById("check-include-iva").checked = state.financialClp.includeIva !== false;
+
+  setInputValIfUnfocused("inp-cost-pump-clp", state.financialClp.pumpUnitClp);
+  setInputValIfUnfocused("inp-cost-head-clp", state.financialClp.headControlClp);
+  setInputValIfUnfocused("inp-cost-valves-clp", state.financialClp.valvesSubmainClp);
+  setInputValIfUnfocused("inp-cost-trench-clp", state.financialClp.trenchLaborClpM);
+  setInputValIfUnfocused("inp-cost-consult-clp", state.financialClp.consultingClp);
+  setInputValIfUnfocused("inp-kwh-clp", state.financialClp.energyCostClpKwh);
+
+  setInputValIfUnfocused("inp-pump-pressure", state.pumpPressureMca);
+  setInputValIfUnfocused("inp-filter-loss", state.headFilterLossMca);
+  setInputValIfUnfocused("inp-singular-loss", state.indap.singularLossMca);
+  setInputValIfUnfocused("inp-pump-eff", state.pumpEfficiencyPct);
+
+  // Panel Diagnóstico Paso 4 en CLP + Cuadro 7 ADT
+  const c7 = agro.cuadro7ResumenHidraulico;
+  const bClp = agro.budgetClp;
   document.getElementById("diag-summary-grid").innerHTML = `
-    <div><strong>Reynolds Matriz:</strong><br><span class="tabular-nums">${sim.reynoldsMain.toLocaleString("es-CL")} (f=${sim.frictionFactorF})</span></div>
-    <div><strong>Pérdida Matriz hf:</strong><br><span class="tabular-nums">${sim.hfMainTotalM} m.c.a.</span></div>
-    <div><strong>Potencia Bomba:</strong><br><span class="tabular-nums">${sim.pumpPowerKw} kW (${sim.specificEnergyKwhM3} kWh/m³)</span></div>
-    <div><strong>Costo Eléctrico:</strong><br><span class="tabular-nums">$${sim.dailyEnergyUsd} USD/día</span></div>
-    <div><strong>Lámina Bruta:</strong><br><span class="tabular-nums">${sim.grossDepthMmDay} mm/día (${sim.numShifts} turnos)</span></div>
-    <div><strong>Tiempo Riego:</strong><br><span class="tabular-nums">${sim.irrigationHoursPerShift} h/turno (${sim.irrigationHoursDay} h tot)</span></div>
+    <div><strong>ADT Requerida (C.7):</strong><br><span class="tabular-nums">${c7.adtRequeridaM} m.c.a. (Disp: ${c7.presionBombaConfigM} m)</span></div>
+    <div><strong>Potencia Impulsión:</strong><br><span class="tabular-nums">${c7.potenciaReqHp} HP (${c7.potenciaReqKw} kW)</span></div>
+    <div><strong>Costo Eléctrico Día:</strong><br><span class="tabular-nums">${formatClp(bClp.dailyEnergyClp)} / día</span></div>
+    <div><strong>Temporada (135 d):</strong><br><span class="tabular-nums">${formatClp(bClp.seasonEnergyClp)} CLP</span></div>
+    <div style="grid-column:1 / -1;"><strong>Filtraje Recomendado INIA:</strong><br><span style="color:var(--on-surface-variant);">${agro.filtrationRecommendation}</span></div>
   `;
 
   // Alerta Auto-Optimización
@@ -627,13 +748,25 @@ function renderAll() {
     document.getElementById("alert-block-desc").textContent = `Presión mínima detectada (${warnBlocks[0].pMinMca} m.c.a.) inferior a ${warnBlocks[0].reqPressureMca} m.c.a.`;
   }
 
-  // Tarjeta BOM
-  document.getElementById("bom-total-badge").textContent = `BOM: $${sim.bom.totalBomUsd.toLocaleString("en-US")} USD`;
+  // Tarjeta Presupuesto INDAP en Pesos Chilenos ($ CLP y UF)
+  document.getElementById("bom-total-badge").textContent = `${formatClp(bClp.totalPostuladoClp)} (${bClp.totalPostuladoUf} UF)`;
+  document.getElementById("bom-program-subtitle").textContent = `${bClp.program.label.split("·")[0].trim()} · UF ${formatClp(bClp.ufValueClp)}`;
+  document.getElementById("bom-sub-pct").textContent = String(bClp.requestedSubsidyPct);
+  document.getElementById("bom-sub-clp").textContent = formatClp(bClp.bonificacionEstatalClp);
+  document.getElementById("bom-sub-uf").textContent = `${bClp.bonificacionEstatalUf.toLocaleString("es-CL")} UF`;
+  document.getElementById("bom-farmer-clp").textContent = formatClp(bClp.aporteAgricultorClp);
+  document.getElementById("bom-farmer-uf").textContent = `${bClp.aporteAgricultorUf.toLocaleString("es-CL")} UF (${100 - bClp.requestedSubsidyPct}%)`;
+
+  document.getElementById("bom-row-pump-name").textContent = `Impulsión (${c7.potenciaReqHp} HP) + Cabezal Filtraje`;
+  document.getElementById("bom-row-pump-cost").textContent = formatClp(bClp.items[0].subtotalClp + bClp.items[1].subtotalClp);
   document.getElementById("bom-row-pipe-name").textContent = `Matriz ${state.pipeParams.shortName} Ø${state.pipeParams.nominalMm} (${sim.bom.mainlineMeters} m)`;
-  document.getElementById("bom-row-pipe-cost").textContent = `$${sim.bom.costMainlineUsd.toLocaleString("en-US")} USD`;
-  document.getElementById("bom-row-lat-name").textContent = `Laterales Ø${state.emitterParams.lateralInnerMm}mm (${sim.bom.lateralMeters.toLocaleString("en-US")} m)`;
-  document.getElementById("bom-row-lat-cost").textContent = `$${sim.bom.costLateralsUsd.toLocaleString("en-US")} USD`;
-  document.getElementById("bom-row-valves-cost").textContent = `$${sim.bom.costValvesFittingsUsd.toLocaleString("en-US")} USD`;
+  document.getElementById("bom-row-pipe-cost").textContent = formatClp(bClp.items[2].subtotalClp);
+  document.getElementById("bom-row-lat-name").textContent = `Líneas / Emisores (${sim.bom.lateralMeters.toLocaleString("es-CL")} m)`;
+  document.getElementById("bom-row-lat-cost").textContent = formatClp(bClp.items[4].subtotalClp);
+  document.getElementById("bom-row-valves-name").textContent = `Válvulas, Zanjas, Montaje y Consultoría`;
+  document.getElementById("bom-row-valves-cost").textContent = formatClp(bClp.items[3].subtotalClp + bClp.items[5].subtotalClp + bClp.items[6].subtotalClp);
+  document.getElementById("bom-row-iva-label").textContent = `${bClp.includeIvaInPostulation ? "IVA 19% incl." : "Postulación Neta"} · Costo/ha: ${formatClp(bClp.costoPorHaClp)}/ha`;
+  document.getElementById("bom-row-iva-cost").textContent = `${bClp.costoPorHaUf} UF/ha`;
 
   renderEditableBlocksTable(sim);
   renderParcelMap(sim);
@@ -945,17 +1078,20 @@ function bindCadImporterModal() {
 function populateCatalogSelects() {
   const fill = (id, items, getLabel, includeCustom = true) => {
     const sel = document.getElementById(id);
+    if (!sel) return;
     const opts = items.map((it) => `<option value="${it.id}">${getLabel(it)}</option>`);
     if (includeCustom) opts.push(`<option value="custom">✎ Personalizado (Variables editadas)</option>`);
     sel.innerHTML = opts.join("");
   };
+  fill("select-irrig-method", IRRIGATION_METHODS_INDAP, (m) => m.label, false);
+  fill("select-soil-texture", SOIL_TEXTURES_INDAP, (s) => s.label, true);
+  fill("select-indap-program", INDAP_SUBSIDY_PROGRAMS, (p) => p.label, false);
   fill("select-pipe", PIPE_CATALOG, (p) => p.label);
   fill("select-emitter", EMITTER_CATALOG, (e) => e.label);
-  fill("select-crop", CROP_CATALOG, (c) => `${c.name} (${c.rowSpacingM}×${c.plantSpacingM} m · Kc ${c.kcPeak})`);
+  fill("select-crop", CROP_CATALOG, (c) => `${c.name} (${c.rowSpacingM}×${c.plantSpacingM} m)`);
 }
 
 function bindVariableInputs() {
-  // Nombre del proyecto sincronizado
   const onName = (e) => {
     state.projectName = e.target.value;
     saveState();
@@ -964,7 +1100,16 @@ function bindVariableInputs() {
   document.getElementById("input-project-name-top").addEventListener("input", onName);
   document.getElementById("inp-proj-name").addEventListener("input", onName);
 
-  // Helper para vincular inputs numéricos libres
+  const bindTxt = (id, setter) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      setter(el.value);
+      saveState();
+      renderAll();
+    });
+  };
+
   const bindNum = (id, setter) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -978,14 +1123,37 @@ function bindVariableInputs() {
     });
   };
 
-  // Etapa 1
+  // Etapa 1: Predio, Postulante INDAP, UTM WGS84 y Fuente Hídrica
+  bindTxt("inp-farmer-name", (v) => { state.indap.farmerName = v; });
+  bindTxt("inp-farmer-rut", (v) => { state.indap.farmerRut = v; });
+  bindTxt("inp-comuna", (v) => { state.indap.comuna = v; });
+  bindTxt("inp-region", (v) => { state.indap.region = v; });
+  bindNum("inp-utm-e", (v) => { state.indap.utmEastM = Math.round(v); });
+  bindNum("inp-utm-n", (v) => { state.indap.utmNorthM = Math.round(v); });
+  document.getElementById("select-utm-zone").addEventListener("change", (e) => {
+    state.indap.utmZone = e.target.value;
+    saveState();
+    renderAll();
+  });
   bindNum("inp-px-scale", (v) => { state.pxToMeters = Math.max(0.005, v); });
+  document.getElementById("select-water-source").addEventListener("change", (e) => {
+    state.indap.waterSourceType = e.target.value;
+    saveState();
+    renderAll();
+  });
+  bindNum("inp-water-avail", (v) => { state.indap.waterAvailableLs = Math.max(0.1, v); });
   bindNum("inp-pump-elev", (v) => { state.pumpNode.elevM = v; });
-  bindNum("inp-pump-pressure", (v) => { state.pumpPressureMca = Math.max(1, v); });
-  bindNum("inp-pump-p-quick", (v) => { state.pumpPressureMca = Math.max(1, v); });
-  bindNum("inp-filter-loss", (v) => { state.headFilterLossMca = Math.max(0, v); });
-  bindNum("inp-pump-eff", (v) => { state.pumpEfficiencyPct = Math.max(20, Math.min(98, v)); });
-  bindNum("inp-kwh-cost", (v) => { state.energyCostUsdKwh = Math.max(0, v); });
+  bindNum("inp-well-dyn", (v) => { state.indap.dynamicLevelM = Math.max(0, v); });
+  document.getElementById("select-energy-type").addEventListener("change", (e) => {
+    state.indap.energyType = e.target.value;
+    saveState();
+    renderAll();
+  });
+  document.getElementById("select-automation").addEventListener("change", (e) => {
+    state.indap.automationMode = e.target.value;
+    saveState();
+    renderAll();
+  });
 
   document.getElementById("btn-add-manual-wp").addEventListener("click", () => {
     const x = Number(document.getElementById("inp-wp-x").value) || 300;
@@ -998,35 +1166,84 @@ function bindVariableInputs() {
     showToast(`Punto topográfico ${id} agregado en cota ${z} m`);
   });
 
-  // Etapa 2: Cultivo + Emisor
+  // Etapa 2: Diseño Agronómico Oficial INDAP (Método, Cultivo, Clima, Suelo, Emisor en CLP)
+  document.getElementById("select-irrig-method").addEventListener("change", (e) => {
+    state.irrigationMethod = e.target.value;
+    const m = IRRIGATION_METHODS_INDAP.find((x) => x.id === e.target.value);
+    if (m) {
+      state.cropParams.appEfficiencyPct = m.defaultEffPct;
+      if (m.category === "aspersion") {
+        state.indap.irrigationFrequencyDays = 0; // Auto por estanque de suelo Hr/ETc
+      } else {
+        state.indap.irrigationFrequencyDays = 1; // RLAF Alta Frecuencia
+      }
+    }
+    saveState("SELECT_METHOD_INDAP", `Método INDAP: ${m?.label || state.irrigationMethod}`);
+    renderAll();
+  });
+
   document.getElementById("select-crop").addEventListener("change", (e) => {
     const found = CROP_CATALOG.find((c) => c.id === e.target.value);
     state.cropId = e.target.value;
     if (found) {
       state.cropParams = {
-        name: found.name,
+        name: found.name.split("(")[0].trim(),
         rowSpacingM: found.rowSpacingM,
         plantSpacingM: found.plantSpacingM,
         kcPeak: found.kcPeak,
+        canopyCoverPct: found.canopyCoverPct ?? 90,
         emittersPerPlant: found.emittersPerPlant,
         appEfficiencyPct: found.appEfficiencyPct
       };
+      state.soilParams.rootDepthCm = found.rootDepthCm ?? state.soilParams.rootDepthCm;
+      state.soilParams.depletionCr = found.depletionCr ?? state.soilParams.depletionCr;
     }
-    saveState("SELECT_CROP", `Cultivo: ${state.cropParams.name}`);
+    saveState("SELECT_CROP", `Cultivo INDAP: ${state.cropParams.name}`);
     renderAll();
   });
 
-  document.getElementById("inp-crop-name").addEventListener("input", (e) => {
-    state.cropParams.name = e.target.value;
-    state.cropId = "custom";
+  bindTxt("inp-crop-name", (v) => { state.cropParams.name = v; state.cropId = "custom"; });
+  bindNum("inp-app-eff", (v) => { state.cropParams.appEfficiencyPct = Math.max(40, Math.min(99, v)); state.cropId = "custom"; });
+  bindNum("inp-row-sp", (v) => { state.cropParams.rowSpacingM = Math.max(0.2, v); state.cropId = "custom"; });
+  bindNum("inp-plant-sp", (v) => { state.cropParams.plantSpacingM = Math.max(0.1, v); state.cropId = "custom"; });
+  bindNum("inp-kc", (v) => { state.cropParams.kcPeak = Math.max(0.1, v); state.cropId = "custom"; });
+  bindNum("inp-canopy-pct", (v) => { state.cropParams.canopyCoverPct = Math.max(10, Math.min(100, v)); });
+
+  document.getElementById("select-et0-mode").addEventListener("change", (e) => {
+    state.indap.et0SourceMode = e.target.value;
     saveState();
     renderAll();
   });
-  bindNum("inp-row-sp", (v) => { state.cropParams.rowSpacingM = Math.max(0.2, v); state.cropId = "custom"; });
-  bindNum("inp-plant-sp", (v) => { state.cropParams.plantSpacingM = Math.max(0.1, v); state.cropId = "custom"; });
   bindNum("inp-et0", (v) => { state.et0MmDay = Math.max(0.2, v); });
-  bindNum("inp-kc", (v) => { state.cropParams.kcPeak = Math.max(0.1, v); state.cropId = "custom"; });
-  bindNum("inp-app-eff", (v) => { state.cropParams.appEfficiencyPct = Math.max(40, Math.min(99, v)); state.cropId = "custom"; });
+  bindNum("inp-pan-eb", (v) => { state.indap.panEvapMmDay = Math.max(0.2, v); });
+  bindNum("inp-pan-kp", (v) => { state.indap.panKp = Math.max(0.3, Math.min(1.0, v)); });
+  bindNum("inp-max-hours", (v) => { state.maxHoursDay = Math.max(2, Math.min(24, v)); });
+  bindNum("inp-freq-days", (v) => { state.indap.irrigationFrequencyDays = Math.max(0, Math.round(v)); });
+  bindNum("inp-wind-kmh", (v) => { state.indap.windSpeedKmh = Math.max(0, v); });
+
+  document.getElementById("select-soil-texture").addEventListener("change", (e) => {
+    state.soilTextureId = e.target.value;
+    const found = SOIL_TEXTURES_INDAP.find((s) => s.id === e.target.value);
+    if (found) {
+      state.soilParams = {
+        ...state.soilParams,
+        daGcm3: found.daGcm3,
+        ccPct: found.ccPct,
+        pmpPct: found.pmpPct,
+        vibMmH: found.vibMmH,
+        wettedDiamM: found.wettedDiamM
+      };
+    }
+    saveState("SELECT_SOIL", `Suelo: ${found?.label || "Personalizado"}`);
+    renderAll();
+  });
+  bindNum("inp-soil-cc", (v) => { state.soilParams.ccPct = Math.max(4, v); state.soilTextureId = "custom"; });
+  bindNum("inp-soil-pmp", (v) => { state.soilParams.pmpPct = Math.max(1, v); state.soilTextureId = "custom"; });
+  bindNum("inp-soil-da", (v) => { state.soilParams.daGcm3 = Math.max(0.8, v); state.soilTextureId = "custom"; });
+  bindNum("inp-soil-pr", (v) => { state.soilParams.rootDepthCm = Math.max(10, v); });
+  bindNum("inp-soil-cr", (v) => { state.soilParams.depletionCr = Math.max(0.1, Math.min(0.9, v)); });
+  bindNum("inp-soil-vib", (v) => { state.soilParams.vibMmH = Math.max(0.5, v); state.soilTextureId = "custom"; });
+  bindNum("inp-soil-wetd", (v) => { state.soilParams.wettedDiamM = Math.max(0.2, v); });
   bindNum("inp-em-plant", (v) => { state.cropParams.emittersPerPlant = Math.max(1, Math.round(v)); state.cropId = "custom"; });
 
   document.getElementById("select-emitter").addEventListener("change", (e) => {
@@ -1044,6 +1261,10 @@ function bindVariableInputs() {
         barbIndex: found.barbIndex,
         minCompMca: found.minCompMca,
         maxCompMca: found.maxCompMca,
+        opPressureMca: found.opPressureMca ?? 12.0,
+        wettedRadiusM: found.wettedRadiusM ?? 0.65,
+        nozzleMm: found.nozzleMm ?? "Gotero PC",
+        lateralPriceClpM: found.lateralPriceClpM,
         lateralPriceUsdM: found.lateralPriceUsdM
       };
     }
@@ -1052,15 +1273,17 @@ function bindVariableInputs() {
   });
 
   bindNum("inp-em-q", (v) => { state.emitterParams.qNominalLh = Math.max(0.1, v); state.emitterParams.shortName = `Emisor ${v} L/h`; state.emitterId = "custom"; });
+  bindNum("inp-em-pop", (v) => { state.emitterParams.opPressureMca = Math.max(3, v); state.emitterId = "custom"; });
   bindNum("inp-em-x", (v) => { state.emitterParams.exponentX = Math.max(0, Math.min(0.9, v)); state.emitterId = "custom"; });
   bindNum("inp-em-sp", (v) => { state.emitterParams.spacingM = Math.max(0.05, v); state.emitterId = "custom"; });
   bindNum("inp-em-lines", (v) => { state.emitterParams.linesPerRow = Math.max(1, Math.round(v)); state.emitterId = "custom"; });
   bindNum("inp-lat-di", (v) => { state.emitterParams.lateralInnerMm = Math.max(4, v); state.emitterId = "custom"; });
+  bindNum("inp-em-rad", (v) => { state.emitterParams.wettedRadiusM = Math.max(0.2, v); state.emitterId = "custom"; });
   bindNum("inp-em-cv", (v) => { state.emitterParams.cvMfg = Math.max(0.002, v); state.emitterId = "custom"; });
   bindNum("inp-em-barb", (v) => { state.emitterParams.barbIndex = Math.max(0.01, Math.min(0.65, v)); state.emitterId = "custom"; });
-  bindNum("inp-lat-price", (v) => { state.emitterParams.lateralPriceUsdM = Math.max(0, v); state.emitterId = "custom"; });
+  bindNum("inp-lat-price-clp", (v) => { state.emitterParams.lateralPriceClpM = Math.max(0, v); state.emitterId = "custom"; });
 
-  // Etapa 3: Método Físico + Tubería Matriz
+  // Etapa 3: Método Físico + Tubería Matriz en CLP
   document.getElementById("select-method").addEventListener("change", (e) => {
     state.frictionMethod = e.target.value;
     saveState("CHANGE_FORMULA", `Fórmula cambiada a ${state.frictionMethod}`);
@@ -1068,6 +1291,7 @@ function bindVariableInputs() {
   });
 
   bindNum("inp-water-temp", (v) => { state.waterTempC = Math.max(1, Math.min(50, v)); });
+  bindNum("inp-pump-p-quick", (v) => { state.pumpPressureMca = Math.max(1, v); });
   document.getElementById("check-fertigation").addEventListener("change", (e) => {
     state.fertigationActive = e.target.checked;
     saveState();
@@ -1086,6 +1310,7 @@ function bindVariableInputs() {
         roughnessMm: found.roughnessMm,
         hazenC: found.hazenC,
         waveCelerityMs: found.waveCelerityMs,
+        priceClpM: found.priceClpM,
         priceUsdM: found.priceUsdM
       };
     }
@@ -1100,8 +1325,34 @@ function bindVariableInputs() {
   bindNum("inp-pipe-c", (v) => { state.pipeParams.hazenC = Math.max(50, v); state.pipeId = "custom"; });
   bindNum("inp-pipe-cel", (v) => { state.pipeParams.waveCelerityMs = Math.max(100, v); state.pipeId = "custom"; });
   bindNum("inp-pipe-len", (v) => { state.mainlineLengthOverrideM = Math.max(0, v); });
-  bindNum("inp-pipe-price", (v) => { state.pipeParams.priceUsdM = Math.max(0, v); state.pipeId = "custom"; });
-  bindNum("inp-valves-cost", (v) => { state.valvesFittingsBaseUsd = Math.max(0, v); });
+  bindNum("inp-pipe-price-clp", (v) => { state.pipeParams.priceClpM = Math.max(0, v); state.pipeId = "custom"; });
+
+  // Etapa 4: Costos en Pesos Chilenos ($ CLP), UF y Ley N° 18.450
+  document.getElementById("select-indap-program").addEventListener("change", (e) => {
+    state.financialClp.programId = e.target.value;
+    const prog = INDAP_SUBSIDY_PROGRAMS.find((p) => p.id === e.target.value);
+    if (prog) state.financialClp.subsidyPct = prog.defaultSubsidyPct;
+    saveState("SELECT_PROGRAM_INDAP", `Programa: ${prog?.label || e.target.value}`);
+    renderAll();
+  });
+  bindNum("inp-uf-clp", (v) => { state.financialClp.ufValueClp = Math.max(15000, v); });
+  bindNum("inp-subsidy-pct", (v) => { state.financialClp.subsidyPct = Math.max(0, Math.min(95, v)); });
+  document.getElementById("check-include-iva").addEventListener("change", (e) => {
+    state.financialClp.includeIva = e.target.checked;
+    saveState();
+    renderAll();
+  });
+  bindNum("inp-cost-pump-clp", (v) => { state.financialClp.pumpUnitClp = Math.max(0, v); });
+  bindNum("inp-cost-head-clp", (v) => { state.financialClp.headControlClp = Math.max(0, v); });
+  bindNum("inp-cost-valves-clp", (v) => { state.financialClp.valvesSubmainClp = Math.max(0, v); });
+  bindNum("inp-cost-trench-clp", (v) => { state.financialClp.trenchLaborClpM = Math.max(0, v); });
+  bindNum("inp-cost-consult-clp", (v) => { state.financialClp.consultingClp = Math.max(0, v); });
+  bindNum("inp-kwh-clp", (v) => { state.financialClp.energyCostClpKwh = Math.max(10, v); });
+
+  bindNum("inp-pump-pressure", (v) => { state.pumpPressureMca = Math.max(1, v); });
+  bindNum("inp-filter-loss", (v) => { state.headFilterLossMca = Math.max(0, v); });
+  bindNum("inp-singular-loss", (v) => { state.indap.singularLossMca = Math.max(0, v); });
+  bindNum("inp-pump-eff", (v) => { state.pumpEfficiencyPct = Math.max(20, Math.min(98, v)); });
 
   // Edición directa en la Tabla de Bloques
   const tbody = document.getElementById("blocks-table-tbody");
@@ -1180,70 +1431,244 @@ function downloadTextFile(filename, content, mime = "text/plain;charset=utf-8") 
 
 function openQuoteModal() {
   const sim = latestSim;
+  const agro = latestAgro;
+  const ind = state.indap || {};
+  const c2 = agro.cuadro2Emitter;
+  const c3 = agro.cuadro3Lateral;
+  const c4 = agro.critLatRow;
+  const c6 = agro.cuadro6Matriz;
+  const c7 = agro.cuadro7ResumenHidraulico;
+  const bClp = agro.budgetClp;
+  const esc = (s) => String(s ?? "").replace(/[<>&]/g, "");
+
   const body = document.getElementById("quote-modal-body");
   body.innerHTML = `
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;background:var(--surface-low);padding:12px;border-radius:10px;border:1px solid var(--outline-variant);">
+    <!-- ENCABEZADO ESTUDIO TÉCNICO INDAP -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;background:var(--surface-low);padding:12px;border-radius:10px;border:1px solid var(--outline-variant);font-size:12px;">
       <div>
-        <strong>Proyecto:</strong> ${state.projectName.replace(/[<>&]/g, "")}<br>
-        <strong>Superficie Total:</strong> ${sim.totalAreaHa} ha (${sim.blocks.length} bloques · ${sim.numShifts} turnos) · <strong>Cultivo:</strong> ${sim.crop.name}
+        <strong>1. Identificación Proyecto INDAP:</strong><br>
+        <strong>Proyecto:</strong> ${esc(state.projectName)}<br>
+        <strong>Postulante:</strong> ${esc(ind.farmerName)} (RUT: ${esc(ind.farmerRut)})<br>
+        <strong>Ubicación:</strong> ${esc(ind.comuna)} · ${esc(ind.region)}<br>
+        <strong>UTM Cabezal (WGS84):</strong> E ${ind.utmEastM} m / N ${ind.utmNorthM} m (Huso ${esc(ind.utmZone)})
       </div>
-      <div class="tabular-nums" style="text-align:right;">
-        <strong>Método:</strong> ${sim.method === "hazen" ? `Hazen-Williams (C=${sim.pipe.hazenC})` : `Darcy-Weisbach (${state.waterTempC} °C)`}<br>
-        <strong>Uniformidad:</strong> <span style="color:var(--success);font-weight:700;">EU ${sim.globalEuPct}%</span> · Bomba: ${sim.pumpPowerKw} kW
+      <div>
+        <strong>2. Recurso Hídrico, Energía y Método:</strong><br>
+        <strong>Fuente de Agua:</strong> ${esc(ind.waterSourceType).toUpperCase()} (Q disp: ${ind.waterAvailableLs} L/s · N.Din: ${ind.dynamicLevelM} m)<br>
+        <strong>Energía / Control:</strong> ${esc(ind.energyType)} (${esc(ind.automationMode)})<br>
+        <strong>Método de Riego:</strong> ${esc(agro.methodObj.label)}<br>
+        <strong>Filtraje Cabezal:</strong> ${esc(agro.filtrationRecommendation)}
       </div>
     </div>
 
-    <div tabindex="0" role="region" aria-label="Resumen hidráulico por bloque" class="table-scroll-region">
-      <table class="quote-table tabular-nums">
-        <thead>
-          <tr><th>Bloque</th><th>Área</th><th>Caudal</th><th>P. Válvula</th><th>P. Mínima</th><th>EU (%)</th><th>Qmin/Qmax</th></tr>
-        </thead>
-        <tbody>
-          ${sim.blocks
-            .map(
-              (b) => `
+    <!-- AUDITORÍA CUMPLIMIENTO PAUTA INDAP -->
+    <div>
+      <h3 class="dossier-section-title">Verificación Reglamentaria Pauta Técnica INDAP y Ley N° 18.450</h3>
+      <div class="indap-checks-grid">
+        ${agro.complianceChecks
+          .map(
+            (c) => `
+          <div class="indap-check-item ${c.ok ? "is-ok" : "is-warn"}">
+            <strong>${c.ok ? "✔" : "⚠"}</strong>
+            <div><strong>${esc(c.label)}</strong><br><span>${esc(c.detail)}</span></div>
+          </div>`
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <!-- CUADRO 1 INDAP: RESUMEN DISEÑO AGRONÓMICO -->
+    <div>
+      <h3 class="dossier-section-title">Cuadro 1 Oficial INDAP — Resumen Diseño Agronómico (${agro.isSprinkler ? "Aspersión" : "RLAF"})</h3>
+      <p style="margin:0 0 6px;font-size:11.5px;color:var(--on-surface-variant);">
+        Parámetros Edafoclimáticos: ET0 = <strong>${agro.effectiveEt0MmDay} mm/día</strong> · Estanque Suelo Hr = <strong>${agro.netDepthTankMm} mm</strong> (CC ${state.soilParams.ccPct}%, PMP ${state.soilParams.pmpPct}%, Da ${state.soilParams.daGcm3} g/cm³, Pr ${state.soilParams.rootDepthCm} cm, Cr ${state.soilParams.depletionCr}) · Frecuencia FR = <strong>${agro.frequencyDays} día(s)</strong> · Lámina Bruta LB = <strong>${agro.grossDepthLbMm} mm</strong> · Demanda Bruta Planta = <strong>${agro.grossDemandPlantLDay} L/planta/día</strong> · Suelo Mojado = <strong>${agro.wettedSoilPct}%</strong>.
+      </p>
+      <div tabindex="0" role="region" aria-label="Cuadro 1 Resumen Diseño Agronómico INDAP" class="table-scroll-region">
+        <table class="quote-table tabular-nums">
+          <thead>
             <tr>
-              <td><strong>${b.name.replace(/[<>&]/g, "")}</strong> (T${b.shiftNum || 1})</td>
-              <td>${b.areaHa} ha</td>
-              <td>${b.flowLs} L/s</td>
-              <td>${b.pValve} mca</td>
-              <td>${b.pMinMca} mca</td>
-              <td>${b.euExact}%</td>
-              <td>${b.qRatioPct}%</td>
-            </tr>`
-            )
-            .join("")}
-        </tbody>
-      </table>
+              <th>Sector</th><th>Bloque</th><th>Cultivo</th><th>Kc</th><th>ETc (mm/día)</th><th>LB (mm)</th><th>Q Emisor (L/h)</th><th>Esp. Emisor (m)</th><th>N° Lat/Hil</th><th>Superficie (ha)</th><th>Pp (mm/h)</th><th>T. Riego (h)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${agro.cuadro1Rows
+              .map(
+                (r) => `
+              <tr>
+                <td>${esc(r.sector)}</td><td><strong>${esc(r.bloque)}</strong></td><td>${esc(r.cultivo)}</td>
+                <td>${r.kc}</td><td>${r.demandaEtcMmDia}</td><td>${r.laminaBrutaMm}</td>
+                <td>${r.qEmisorLh}</td><td>${r.espEmisorM}</td><td>${r.nLatHilera}</td>
+                <td>${r.superficieHa} ha</td><td>${r.ppMmH}</td><td><strong>${r.tiempoRiegoH} h</strong></td>
+              </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
     </div>
 
-    <div tabindex="0" role="region" aria-label="Presupuesto detallado BOM" class="table-scroll-region">
-      <table class="quote-table tabular-nums">
-        <thead>
-          <tr><th>Partida de Materiales (BOM)</th><th>Cantidad</th><th>Subtotal (USD)</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Matriz ${sim.pipe.label}</td>
-            <td>${sim.bom.mainlineMeters} m</td>
-            <td>$${sim.bom.costMainlineUsd.toLocaleString("en-US")} USD</td>
-          </tr>
-          <tr>
-            <td>Laterales ${sim.emitter.label} (DI ${state.emitterParams.lateralInnerMm} mm)</td>
-            <td>${sim.bom.lateralMeters.toLocaleString("en-US")} m</td>
-            <td>$${sim.bom.costLateralsUsd.toLocaleString("en-US")} USD</td>
-          </tr>
-          <tr>
-            <td>Válvulas Hidráulicas, Cabezal y Accesorios</td>
-            <td>1 gl</td>
-            <td>$${sim.bom.costValvesFittingsUsd.toLocaleString("en-US")} USD</td>
-          </tr>
-          <tr style="font-weight:700;font-size:14px;background:var(--surface-low);">
-            <td colspan="2">TOTAL PRESUPUESTO ESTIMADO</td>
-            <td>$${sim.bom.totalBomUsd.toLocaleString("en-US")} USD</td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- CUADRO 2 Y CUADRO 3 INDAP -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;">
+      <div>
+        <h3 class="dossier-section-title">Cuadro 2 INDAP — Datos del Emisor / Aspersor</h3>
+        <div tabindex="0" role="region" aria-label="Cuadro 2 Datos del Emisor" class="table-scroll-region">
+          <table class="quote-table tabular-nums">
+            <tbody>
+              <tr><th>Marca / Modelo</th><td>${esc(c2.modelo)}</td></tr>
+              <tr><th>Boquilla / Tipo</th><td>${esc(c2.boquillaMm)}</td></tr>
+              <tr><th>Presión de Operación</th><td>${c2.presionOpBar} Bar (${c2.presionOpMca} m.c.a.)</td></tr>
+              <tr><th>Radio Mojado</th><td>${c2.radioMojadoM} m</td></tr>
+              <tr><th>Descarga Nominal</th><td>${c2.descargaLh} L/h (${c2.descargaM3h} m³/h)</td></tr>
+              <tr><th>Coeficiente K / Exponente x</th><td>K = ${c2.coeficienteK} · x = ${c2.exponenteX}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="dossier-section-title">Cuadro 3 INDAP — Antecedentes Lateral Crítico</h3>
+        <div tabindex="0" role="region" aria-label="Cuadro 3 Antecedentes Lateral" class="table-scroll-region">
+          <table class="quote-table tabular-nums">
+            <tbody>
+              <tr><th>Coef. Rugosidad C (Tabla 3)</th><td>${c3.cCoef}</td></tr>
+              <tr><th>N° Laterales Simultáneos / Emisores Línea</th><td>${c3.nLateralesSimultaneos} lat · ${c3.nEmisoresEnLinea} emisores</td></tr>
+              <tr><th>Diám. Externo / Espesor / Interno</th><td>${c3.diamExternoMm} mm / ${c3.espesorMm} mm / DI ${c3.diamInternoMm} mm</td></tr>
+              <tr><th>Distancia entre Emisores (de)</th><td>${c3.distEmisoresM} m</td></tr>
+              <tr><th>Caudal Lateral / Velocidad</th><td>${c3.qLateralM3h} m³/h · ${c3.velocidadLateralMs} m/s</td></tr>
+              <tr><th>Cuadro 4: J / F (β=1.75) / Hfl / Pin</th><td>J=${c4.jUnit} · F=${c4.fFactor} · Hfl=${c4.hflM} m · Pin=${c4.pInReqM} m</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUADRO 5 INDAP: ANÁLISIS HIDRÁULICO POR SECTOR -->
+    <div>
+      <h3 class="dossier-section-title">Cuadro 4 y 5 Oficial INDAP — Análisis Hidráulico de Laterales y Sectores</h3>
+      <div tabindex="0" role="region" aria-label="Cuadro 5 Análisis por Sector INDAP" class="table-scroll-region">
+        <table class="quote-table tabular-nums">
+          <thead>
+            <tr>
+              <th>Sector / Bloque</th><th>Pin Req. (m)</th><th>Pop (m)</th><th>P. Válvula Disp. (m)</th><th>Long. Lat (m)</th><th>Q Sector (m³/h)</th><th>N° Salidas</th><th>J (m/m)</th><th>F (β=1.75)</th><th>Hfl (m)</th><th>Desnivel Z (m)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${agro.cuadro5Sectors
+              .map(
+                (s) => `
+              <tr>
+                <td><strong>${esc(s.sectorName)}</strong></td><td>${s.pInReqM}</td><td>${s.pOpM}</td><td>${s.pAvailableValveM}</td>
+                <td>${s.latLenM}</td><td>${s.qSectorM3h}</td><td>${s.nOutletsLat}</td>
+                <td>${s.jUnit}</td><td>${s.fFactor}</td><td>${s.hflM}</td><td>${s.desnivelM}</td>
+              </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CUADRO 6 Y CUADRO 7 INDAP: MATRIZ Y RESUMEN DISEÑO HIDRÁULICO (OBLIGATORIO EN PLANO) -->
+    <div>
+      <h3 class="dossier-section-title">Cuadro 6 y Cuadro 7 Oficial INDAP — Análisis Matriz y Resumen Diseño Hidráulico (ADT)</h3>
+      <div tabindex="0" role="region" aria-label="Cuadro 6 y 7 Resumen Hidráulico INDAP" class="table-scroll-region">
+        <table class="quote-table tabular-nums">
+          <thead>
+            <tr>
+              <th>Superficie</th><th>Tubería Matriz (C=${c6.cCoef})</th><th>Long. Matriz</th><th>Velocidad</th><th>Pin (m)</th><th>Hf Red (m)</th><th>Hs Sing. (m)</th><th>Hcab Filtros (m)</th><th>ADT Req. (m)</th><th>Caudal Diseño</th><th>Potencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>${c7.superficieHa} ha</strong></td>
+              <td>${esc(c6.tipoTuberia)} Ø${c6.diamExteriorMm}mm</td>
+              <td>${c6.longitudM} m</td>
+              <td>${c6.velocidadMs} m/s</td>
+              <td>${c7.pInM} m</td>
+              <td>${c7.hfRedM} m</td>
+              <td>${c7.hsSingularesM} m</td>
+              <td>${c7.hCabezalM} m</td>
+              <td><strong>${c7.adtRequeridaM} m.c.a.</strong></td>
+              <td><strong>${c7.caudalM3h} m³/h</strong> (${c7.caudalLs} L/s)</td>
+              <td>${c7.potenciaReqHp} HP (${c7.potenciaReqKw} kW)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CALENDARIO MENSUAL DE RIEGO (INIA TABLA 7) -->
+    <div>
+      <h3 class="dossier-section-title">Calendario Referencial de Tiempos de Riego por Temporada (Pauta Manejo INIA)</h3>
+      <div tabindex="0" role="region" aria-label="Calendario mensual de tiempos de riego" class="table-scroll-region">
+        <table class="quote-table tabular-nums">
+          <thead>
+            <tr>
+              ${agro.irrigationCalendar.map((m) => `<th>${esc(m.periodo.split(" ")[0])}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              ${agro.irrigationCalendar.map((m) => `<td><strong>${m.horasDia} h</strong><br><span style="font-size:11px;color:var(--on-surface-variant);">(${m.minutosDia} min · ${m.etcMesMmDia} mm/d)</span></td>`).join("")}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PRESUPUESTO OFICIAL EN PESOS CHILENOS ($ CLP) Y UF + BONIFICACIÓN INDAP / LEY N° 18.450 -->
+    <div>
+      <h3 class="dossier-section-title">Presupuesto Oficial de Inversión en Pesos Chilenos ($ CLP) y UF — ${esc(bClp.program.label)}</h3>
+      <div tabindex="0" role="region" aria-label="Presupuesto oficial en Pesos Chilenos y UF" class="table-scroll-region">
+        <table class="quote-table tabular-nums">
+          <thead>
+            <tr><th>Ítem</th><th>Partida de Obra e Inversión INDAP / CNR</th><th>Cantidad</th><th>Subtotal ($ CLP)</th><th>Equivalente (UF)</th></tr>
+          </thead>
+          <tbody>
+            ${bClp.items
+              .map(
+                (it) => `
+              <tr>
+                <td>${it.code}</td>
+                <td>${esc(it.name)}</td>
+                <td>${esc(it.qty)}</td>
+                <td>${formatClp(it.subtotalClp)}</td>
+                <td>${formatUf(it.subtotalClp, bClp.ufValueClp)}</td>
+              </tr>`
+              )
+              .join("")}
+            <tr>
+              <td colspan="3" style="text-align:right;"><strong>SUBTOTAL COSTO NETO</strong></td>
+              <td><strong>${formatClp(bClp.subtotalNetoClp)}</strong></td>
+              <td>${formatUf(bClp.subtotalNetoClp, bClp.ufValueClp)}</td>
+            </tr>
+            <tr>
+              <td colspan="3" style="text-align:right;">IVA (19%) ${bClp.includeIvaInPostulation ? "(Incluido en postulación INDAP)" : "(Recuperable por postulante)"}</td>
+              <td>${formatClp(bClp.ivaClp)}</td>
+              <td>${formatUf(bClp.ivaClp, bClp.ufValueClp)}</td>
+            </tr>
+            <tr style="font-weight:700;font-size:13.5px;background:var(--surface-low);">
+              <td colspan="3" style="text-align:right;">COSTO TOTAL POSTULADO A BONIFICACIÓN</td>
+              <td>${formatClp(bClp.totalPostuladoClp)}</td>
+              <td>${bClp.totalPostuladoUf.toLocaleString("es-CL")} UF</td>
+            </tr>
+            <tr style="font-weight:700;color:var(--success);">
+              <td colspan="3" style="text-align:right;">BONIFICACIÓN ESTATAL INDAP / CNR (${bClp.requestedSubsidyPct}%)</td>
+              <td>${formatClp(bClp.bonificacionEstatalClp)}</td>
+              <td>${bClp.bonificacionEstatalUf.toLocaleString("es-CL")} UF</td>
+            </tr>
+            <tr style="font-weight:700;">
+              <td colspan="3" style="text-align:right;">APORTE PROPIO DEL AGRICULTOR (${100 - bClp.requestedSubsidyPct}%)</td>
+              <td>${formatClp(bClp.aporteAgricultorClp)}</td>
+              <td>${bClp.aporteAgricultorUf.toLocaleString("es-CL")} UF</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:20px;margin-top:22px;padding-top:14px;border-top:1px dashed var(--outline-variant);font-size:11.5px;">
+        <div>_________________________________________<br><strong>Firma Consultor Responsable Riego INDAP / CNR</strong></div>
+        <div>_________________________________________<br><strong>Firma Postulante: ${esc(ind.farmerName)} (${esc(ind.farmerRut)})</strong></div>
+      </div>
     </div>
   `;
   document.getElementById("quote-dialog").showModal();
@@ -1454,13 +1879,14 @@ function bindShellControls() {
   });
 
   const exportDxfNow = () => {
-    const dxf = exportProjectToDxf(state, latestSim);
-    const safeName = state.projectName.replace(/[^a-zA-Z0-9_-]+/g, "_") || "Proyecto_RiegoApp";
-    downloadTextFile(`${safeName}_Red_Hidraulica.dxf`, dxf, "application/dxf");
-    showToast("Plano AutoCAD .DXF exportado con bloques, matriz y válvulas");
+    const dxf = exportProjectToDxf(state, latestSim, latestAgro);
+    const safeName = state.projectName.replace(/[^a-zA-Z0-9_-]+/g, "_") || "Proyecto_INDAP_RiegoApp";
+    downloadTextFile(`${safeName}_Plano_INDAP.dxf`, dxf, "application/dxf");
+    showToast("Plano AutoCAD .DXF exportado con Cuadros Oficiales INDAP 1, 2 y 7, Norte y UTM WGS84");
   };
   document.getElementById("btn-export-dxf-top").addEventListener("click", exportDxfNow);
   document.getElementById("btn-download-dxf").addEventListener("click", exportDxfNow);
+  document.getElementById("btn-download-dxf-modal")?.addEventListener("click", exportDxfNow);
 
   document.getElementById("btn-download-inp").addEventListener("click", () => {
     const safeName = state.projectName.replace(/[^a-zA-Z0-9_-]+/g, "_") || "Proyecto_RiegoApp";
@@ -1485,6 +1911,7 @@ function bindShellControls() {
 
   document.getElementById("btn-export-pdf-top").addEventListener("click", openQuoteModal);
   document.getElementById("btn-export-pdf-bom").addEventListener("click", openQuoteModal);
+  document.getElementById("btn-open-indap-dossier")?.addEventListener("click", openQuoteModal);
   document.getElementById("btn-print-quote").addEventListener("click", () => window.print());
 
   document.getElementById("sync-status-btn").addEventListener("click", openOutboxModal);

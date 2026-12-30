@@ -12,6 +12,11 @@ import {
   applyCadToProjectState,
   exportProjectToDxf
 } from "../js/cad-importer.js";
+import {
+  runAgronomicAndIndapDesign,
+  indapHazenWilliamsUnitJ,
+  indapChristiansenFactor
+} from "../js/agronomy-indap.js";
 
 test("Escenario base Fundo San José converge con parámetros Darcy-Weisbach y BOM exacto", () => {
   const sim = runHydraulicSimulation(DEFAULT_PROJECT_STATE);
@@ -72,4 +77,39 @@ test("Importador y exportador AutoCAD .DXF procesa capas, calcula hectáreas y h
 test("Corrección térmica y de fertirriego ajusta viscosidad cinemática físicamente", () => {
   assert.ok(kinematicViscosityM2s(10, false) > kinematicViscosityM2s(30, false));
   assert.ok(kinematicViscosityM2s(20, true) > kinematicViscosityM2s(20, false));
+});
+
+test("Diseño Agronómico Oficial INDAP (RLAF y Aspersión), Cuadros 1–7 y Presupuesto CLP/UF Ley 18.450", () => {
+  const state = structuredClone(DEFAULT_PROJECT_STATE);
+  const sim = runHydraulicSimulation(state);
+  const agro = runAgronomicAndIndapDesign(state, sim);
+
+  // Ecuaciones agronómicas INDAP RLAF (Ef = 90%, ET0 = 6.35, Kc = 0.85 => ETc = 5.40, LB = 6.00)
+  assert.equal(agro.appEffPct, 90);
+  assert.equal(agro.etcMmDay, 5.4);
+  assert.equal(agro.grossDepthLbMm, 6.0);
+  assert.ok(agro.precipMmH > 0 && agro.precipMmH <= agro.vibMmH, "Precipitación debe ser menor a infiltración básica Vib");
+  assert.equal(agro.cuadro1Rows.length, 3, "Cuadro 1 INDAP debe listar los 3 bloques");
+  assert.ok(agro.cuadro7ResumenHidraulico.adtRequeridaM > 15, "Cuadro 7 INDAP debe calcular Altura Dinámica Total ADT");
+
+  // Presupuesto en Pesos Chilenos ($ CLP) y UF con bonificación INDAP (90%)
+  assert.ok(agro.budgetClp.totalPostuladoClp > 3000000, "Presupuesto total debe estar en millones de pesos chilenos CLP");
+  assert.equal(
+    agro.budgetClp.bonificacionEstatalClp + agro.budgetClp.aporteAgricultorClp,
+    agro.budgetClp.totalPostuladoClp
+  );
+  assert.equal(agro.budgetClp.requestedSubsidyPct, 90);
+
+  // Ecuación 9 Hazen-Williams INDAP y Christiansen β=1.75
+  const j = indapHazenWilliamsUnitJ(36, 100, 150);
+  assert.ok(Math.abs(j - 0.01457) < 0.0005, "Ecuación 9 INDAP debe coincidir con Hazen-Williams métrico");
+  const f = indapChristiansenFactor(50, 1.75);
+  assert.ok(f > 0.36 && f < 0.39, "Factor Christiansen INDAP con beta=1.75 debe rondar 0.374");
+
+  // Exportación DXF con Cuadros Oficiales INDAP 1, 2 y 7 incluidos en el plano
+  const dxfIndap = exportProjectToDxf(state, sim, agro);
+  assert.match(dxfIndap, /INDAP_CUADROS_OFICIALES/);
+  assert.match(dxfIndap, /CUADRO 1 INDAP/);
+  assert.match(dxfIndap, /CUADRO 7 INDAP/);
+  assert.match(dxfIndap, /CLP/);
 });

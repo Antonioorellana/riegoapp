@@ -976,6 +976,120 @@ body[data-active-posture="studio"] .gis-drawer-close {
   border-color: var(--warning);
 }
 
+/* Tarjeta Resumen Diseño Agronómico y Validación INDAP */
+.agro-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.agro-kpi-box {
+  background: var(--surface-low);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-base);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agro-kpi-box small {
+  font-size: 10.8px;
+  color: var(--on-surface-variant);
+  font-weight: 600;
+}
+
+.agro-kpi-box strong {
+  font-family: var(--font-headline);
+  font-size: 15px;
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.agro-kpi-box span {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--primary);
+}
+
+.indap-checks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+}
+
+.indap-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline-variant);
+  font-size: 11.4px;
+  line-height: 1.3;
+  background: var(--surface-low);
+}
+
+.indap-check-item.is-ok {
+  border-color: var(--success);
+  background: var(--success-container);
+  color: var(--on-success-container);
+}
+
+.indap-check-item.is-warn {
+  border-color: var(--warning);
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+}
+
+/* Banner Subsidio INDAP / Ley 18.450 en CLP y UF */
+.indap-subsidy-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-low);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-base);
+  padding: 9px 11px;
+  margin: 8px 0;
+}
+
+.indap-subsidy-banner .sub-lbl {
+  display: block;
+  font-size: 10.8px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+}
+
+.indap-subsidy-banner strong {
+  display: block;
+  font-family: var(--font-headline);
+  font-size: 16px;
+}
+
+.indap-subsidy-banner .sub-uf {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+dialog.indap-dossier-dialog {
+  max-width: 980px;
+}
+
+.dossier-section-title {
+  margin: 6px 0 4px;
+  font-family: var(--font-headline);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary);
+  border-left: 3.5px solid var(--primary);
+  padding-left: 8px;
+}
+
 /* Tabla Técnica Editable de Bloques (Responsive Table - Modern Web Guidance) */
 .table-scroll-region {
   overflow-x: auto;
@@ -1311,21 +1425,33 @@ dialog::backdrop {
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  :root {
+    color-scheme: light !important;
   }
-  dialog[open], dialog[open] * {
-    visibility: visible;
-  }
-  dialog[open] {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    max-width: 100%;
-    border: none;
-    box-shadow: none;
-  }
+  .global-format-bar,
+  #app-shell,
+  .status-toast,
   .no-print {
     display: none !important;
+  }
+  dialog[open] {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    color: #111827 !important;
+  }
+  dialog[open] .dialog-inner {
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  dialog[open] .table-scroll-region {
+    overflow: visible !important;
+  }
+  dialog[open] .quote-table {
+    font-size: 10.5px !important;
   }
 }
