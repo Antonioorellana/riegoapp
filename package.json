@@ -1,7 +1,7 @@
 {
   "name": "riegoapp",
-  "version": "1.0.0",
-  "description": "RiegoApp — Plataforma Cloud & Mobile-First de Diseño Hidráulico de Riego Presurizado (EPANET 2.2 PDA + Darcy-Weisbach)",
+  "version": "2.0.0",
+  "description": "RiegoApp v2.0 — Plataforma Cloud & Mobile-First de Diseño Hidráulico de Riego con Importador AutoCAD DWG/DXF/GIS, Variables Paramétricas Abiertas y Motor EPANET 2.2 PDA",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8090",

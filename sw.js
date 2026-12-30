@@ -1,4 +1,4 @@
-const CACHE_NAME = "riegoapp-offline-v2";
+const CACHE_NAME = "riegoapp-offline-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const ASSETS = [
   "./styles/app.css",
   "./js/project-data.js",
   "./js/hydraulics-engine.js",
+  "./js/cad-importer.js",
   "./js/app.js",
   "./manifest.webmanifest"
 ];
@@ -25,7 +26,6 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Estrategia Network-First con fallback a caché Offline-First para predios rurales sin señal
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
