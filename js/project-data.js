@@ -75,7 +75,7 @@ export const CROP_CATALOG = [
 export const DEFAULT_PROJECT_STATE = {
   projectName: "Fundo San José · Cuartel Paltos 01",
   totalAreaHa: 3.42,
-  refElevationM: 958.4,
+  refElevationM: 129.6,
   pxToMeters: 0.541,
   mainlineLengthOverrideM: 0,
   et0MmDay: 6.35,
@@ -97,6 +97,16 @@ export const DEFAULT_PROJECT_STATE = {
   pipeId: "pvco-90",
   emitterId: "pc-36",
 
+  // Georreferenciación Real Satelital y GPS (WGS84 Lat/Lon sincronizado con UTM 19S Quillota)
+  geo: {
+    lat: -32.9038,
+    lon: -71.2312,
+    zoom: 17,
+    mapBaseMode: "satelite", // satelite | google | topo | cad
+    gpsSource: "manual", // manual | gps-real
+    gpsAccuracyM: null
+  },
+
   // Antecedentes Oficiales Carpeta Técnica INDAP (Secciones 2 y 3 Pauta RLAF / Aspersión)
   indap: {
     farmerName: "Juan Pérez González",
@@ -105,8 +115,8 @@ export const DEFAULT_PROJECT_STATE = {
     comuna: "Quillota",
     localidad: "San Pedro",
     projectObjective: "Instalación de sistema RLAF tecnificado con fertirriego",
-    utmEastM: 291450,
-    utmNorthM: 6358120,
+    utmEastM: 291367,
+    utmNorthM: 6357331,
     utmZone: "19S",
     waterSourceType: "pozo", // pozo | noria | canal | tranque
     waterAvailableLs: 18.5,
@@ -211,8 +221,8 @@ export const DEFAULT_PROJECT_STATE = {
     cadReference: true
   },
 
-  // Nodos hidráulicos
-  pumpNode: { x: 64, y: 384, elevM: 956.8 },
+  // Nodos hidráulicos (Cotas reales Valle de Quillota / San Pedro m.s.n.m.)
+  pumpNode: { x: 64, y: 384, elevM: 128.0 },
   valves: {
     V1: { id: "V1", x: 343, y: 138 },
     V2: { id: "V2", x: 348, y: 220 }
@@ -225,7 +235,7 @@ export const DEFAULT_PROJECT_STATE = {
       name: "B-01",
       areaHa: 1.14,
       valveId: "V1",
-      inletElevM: 960.9,
+      inletElevM: 132.1,
       lateralLenM: 58,
       slopeDeltaM: -0.6,
       submainDiamMm: 58,
@@ -241,7 +251,7 @@ export const DEFAULT_PROJECT_STATE = {
       name: "B-02",
       areaHa: 1.18,
       valveId: "V1",
-      inletElevM: 960.8,
+      inletElevM: 132.0,
       lateralLenM: 64,
       slopeDeltaM: -0.2,
       submainDiamMm: 58,
@@ -257,7 +267,7 @@ export const DEFAULT_PROJECT_STATE = {
       name: "B-03",
       areaHa: 1.10,
       valveId: "V2",
-      inletElevM: 959.6,
+      inletElevM: 130.8,
       lateralLenM: 76,
       slopeDeltaM: 2.6,
       submainDiamMm: 50,
@@ -273,7 +283,7 @@ export const DEFAULT_PROJECT_STATE = {
   cadOverlay: null,
 
   gpsWaypoints: [
-    { id: "RTK-01", x: 448, y: 292, elevM: 958.4, accCm: 1.8, note: "Estaca control RTK Sur" }
+    { id: "GPS-01", x: 448, y: 292, elevM: 129.6, accCm: 350, note: "Punto control terreno Sur" }
   ],
 
   outboxQueue: [

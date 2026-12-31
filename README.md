@@ -6,7 +6,11 @@
 
 Plataforma **Cloud & Mobile-First (PWA Responsive y Offline-First)** para el diseño, trazado geoespacial y simulación hidráulica de sistemas de riego agrícola presurizado. Desarrollada como proyecto de **Examen de Grado** para modernizar flujos legados de escritorio (tipo WCADI 2004 / AutoCAD R12) hacia estándares físicos, móviles y de experiencia de usuario de **2026**.
 
-## Características Principales (v3.0 — Edición Oficial Proyectos INDAP Chile en `$ CLP` y `UF`)
+## Características Principales (v3.1 — Mapa Satelital Real, GPS en Vivo y Proyectos INDAP en `$ CLP` / `UF`)
+
+- **Mapa Satelital Real Híbrido + GPS del Dispositivo + Conversión Exacta `Lat/Lon ↔ UTM WGS84`:**
+  - Superposición georreferenciada 1:1 de los cuarteles de riego, matriz, terciarias, válvulas y planos `.DWG`/`.DXF` directamente sobre **ortofotos satelitales reales** (*Satélite HD Esri World Imagery*, *Google Maps Satélite Híbrido*, *Mapa de Caminos* y *Solo Lienzo CAD*), con enlace directo a **Google Maps Satelital** exigido por la Sección 2.1 de la Pauta INDAP.
+  - **Ubicación Dual (Automática por GPS Real + Buscador Manual):** Detección real por sensor GPS (`navigator.geolocation`), buscador de comunas/direcciones de Chile + selector instantáneo de 20 valles agrícolas, consulta automática de **cota topográfica real (`m.s.n.m.`) vía modelo digital de elevación Copernicus DEM**, y conversión geodésica bidireccional **`Lat/Lon ↔ UTM WGS84` (Husos 18S y 19S)**.
 
 - **Diseño Agronómico Oficial INDAP (Pautas RLAF y Aspersión) + INIA Intihuasi:**
   - Métodos oficiales Tabla 1 INDAP (*RLAF Goteo 90%, Cinta 90%, Microaspersión 85%, Microjet 85%, Aspersión 75%, Californiano 65%*), catálogo de **19 cultivos chilenos** (Tabla 2 / Tabla 4 INDAP con $K_c$, profundidad radicular $P_r$ y criterio $C_r$), doble fuente climática (**Cartografía CNR / eSIIR $ET_0$** o **Bandeja Clase A $EB \times K_p$**), texturas edafológicas CNR (*Capacidad de Estanque $H_r$, infiltración básica $V_{ib}$, bulbo húmedo y `% suelo mojado`*), precipitación $P_p$, frecuencia $FR$, tiempo de riego $TR$, posturas diarias $N_p$ y calendario fenológico mensual.

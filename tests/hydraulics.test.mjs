@@ -17,6 +17,12 @@ import {
   indapHazenWilliamsUnitJ,
   indapChristiansenFactor
 } from "../js/agronomy-indap.js";
+import {
+  latLonToUtm,
+  utmToLatLon,
+  svgPointToLatLon,
+  latLonToSvgPoint
+} from "../js/geo-map.js";
 
 test("Escenario base Fundo San José converge con parámetros Darcy-Weisbach y BOM exacto", () => {
   const sim = runHydraulicSimulation(DEFAULT_PROJECT_STATE);
@@ -112,4 +118,28 @@ test("Diseño Agronómico Oficial INDAP (RLAF y Aspersión), Cuadros 1–7 y Pre
   assert.match(dxfIndap, /CUADRO 1 INDAP/);
   assert.match(dxfIndap, /CUADRO 7 INDAP/);
   assert.match(dxfIndap, /CLP/);
+});
+
+test("Conversión geodésica bidireccional WGS84 (Lat/Lon <-> UTM Husos 18S y 19S Chile) es exacta", () => {
+  // Quillota / San Pedro (Huso 19S)
+  const utmQuillota = latLonToUtm(-32.9038, -71.2312);
+  assert.equal(utmQuillota.zoneStr, "19S");
+  assert.ok(utmQuillota.eastingM > 290000 && utmQuillota.eastingM < 293000);
+  assert.ok(utmQuillota.northingM > 6356000 && utmQuillota.northingM < 6359000);
+
+  const backQuillota = utmToLatLon(utmQuillota.eastingM, utmQuillota.northingM, utmQuillota.zoneStr);
+  assert.ok(Math.abs(backQuillota.lat - -32.9038) < 0.0002);
+  assert.ok(Math.abs(backQuillota.lon - -71.2312) < 0.0002);
+
+  // Osorno (Huso 18S, longitud < -72°)
+  const utmOsorno = latLonToUtm(-40.5740, -73.1335);
+  assert.equal(utmOsorno.zoneStr, "18S");
+  const backOsorno = utmToLatLon(utmOsorno.eastingM, utmOsorno.northingM, "18S");
+  assert.ok(Math.abs(backOsorno.lat - -40.5740) < 0.0002);
+  assert.ok(Math.abs(backOsorno.lon - -73.1335) < 0.0002);
+
+  // Proyección métrica local SVG <-> Lat/Lon reversible
+  const ll = svgPointToLatLon(450, 120, -32.9038, -71.2312, 0.541);
+  const pt = latLonToSvgPoint(ll.lat, ll.lon, -32.9038, -71.2312, 0.541);
+  assert.ok(Math.abs(pt.x - 450) <= 0.2 && Math.abs(pt.y - 120) <= 0.2);
 });

@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;600;700&family=Red+Hat+Display:wght@600;700&family=Source+Code+Pro:wght@500;600;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/app.css">
 </head>
@@ -28,7 +29,7 @@
             <span class="material-symbols-outlined">water_ec</span>
           </div>
           <strong>RiegoApp</strong>
-          <span id="brand-mode-tag" class="brand-tag">v3.0 INDAP · CLP</span>
+          <span id="brand-mode-tag" class="brand-tag">v3.1 INDAP · GPS/SAT</span>
         </div>
 
         <div class="posture-Readout" role="group" aria-label="Formato de vista (Móvil, Tablet o PC)">
@@ -84,10 +85,10 @@
       </div>
 
       <div class="telemetry-bar">
-        <span role="status" class="badge-pill badge-rtk tabular-nums">
-          <span class="material-symbols-outlined" aria-hidden="true">satellite_alt</span>
-          <span>RTK ±1.8 cm</span>
-        </span>
+        <button id="btn-gps-locate-top" type="button" class="badge-pill badge-rtk tabular-nums" style="cursor:pointer;" title="Detectar mi ubicación real por GPS del dispositivo y convertir a UTM WGS84">
+          <span class="material-symbols-outlined" aria-hidden="true">my_location</span>
+          <span id="gps-status-text">UTM 19S · E 291367</span>
+        </button>
 
         <span role="status" class="badge-pill badge-climate tabular-nums">
           <span class="material-symbols-outlined" style="color:var(--warning);" aria-hidden="true">wb_sunny</span>
@@ -230,11 +231,11 @@
                   <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
                   <span>Importar DWG/DXF</span>
                 </button>
-                <button id="btn-draw-block" type="button" class="btn btn-sm btn-tonal" title="Dibujar nuevo polígono de riego haciendo clics en el plano">
+                <button id="btn-draw-block" type="button" class="btn btn-sm btn-tonal" title="Dibujar nuevo cuartel haciendo clics directamente sobre el terreno satelital">
                   <span class="material-symbols-outlined" aria-hidden="true">pentagon</span>
                   <span>+ Dibujar Bloque</span>
                 </button>
-                <button id="btn-gps-capture" type="button" class="btn btn-sm btn-tonal">
+                <button id="btn-gps-capture" type="button" class="btn btn-sm btn-tonal" title="Marcar estaca con cota real sobre el terreno">
                   <span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>
                   <span>+ Estaca GPS</span>
                 </button>
@@ -249,7 +250,45 @@
               </div>
             </div>
 
+            <!-- BARRA SATELITAL, GPS REAL Y BUSCADOR DE PREDIOS EN CHILE -->
+            <div class="geo-search-toolbar">
+              <div class="geo-search-box-wrap">
+                <input id="inp-geo-search" type="search" class="txt-input geo-search-input" placeholder="Buscar comuna, valle, dirección o Lat,Lon (ej: Curicó, Ovalle, -32.90,-71.23)..." aria-label="Buscar ubicación del predio en Chile">
+                <button id="btn-geo-search" type="button" class="btn btn-sm btn-primary">
+                  <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                  <span>Ir</span>
+                </button>
+                <div id="geo-search-results" class="geo-search-results" hidden></div>
+              </div>
+
+              <select id="select-chile-valley" class="control-select geo-valley-select" aria-label="Saltar a valle agrícola de Chile"></select>
+
+              <div class="geo-quick-btns">
+                <button id="btn-use-my-gps" type="button" class="btn btn-sm btn-tonal" title="Usar GPS real de tu teléfono o computador">
+                  <span class="material-symbols-outlined" aria-hidden="true">my_location</span>
+                  <span>Mi GPS</span>
+                </button>
+                <button id="btn-anchor-here" type="button" class="btn btn-sm btn-tonal" title="Traer la red de riego y calcular cota real en el potrero visible en el centro del mapa">
+                  <span class="material-symbols-outlined" aria-hidden="true">push_pin</span>
+                  <span>Fijar Predio Aquí</span>
+                </button>
+                <a id="link-open-gmaps" href="https://www.google.com/maps/@-32.9038,-71.2312,18z/data=!3m1!1e3" target="_blank" rel="noopener noreferrer" class="btn btn-sm" title="Abrir este terreno exacto en Google Maps Satelital" style="text-decoration:none;">
+                  <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                  <span>Google Maps</span>
+                </a>
+              </div>
+
+              <div class="map-base-switcher" role="group" aria-label="Tipo de mapa base">
+                <button type="button" class="map-base-btn" data-map-base="satelite" aria-pressed="true">Satélite HD</button>
+                <button type="button" class="map-base-btn" data-map-base="google" aria-pressed="false">Google Híbrido</button>
+                <button type="button" class="map-base-btn" data-map-base="topo" aria-pressed="false">Caminos</button>
+                <button type="button" class="map-base-btn" data-map-base="cad" aria-pressed="false">Solo CAD</button>
+              </div>
+            </div>
+
           <div id="map-viewport" class="map-viewport">
+            <div id="satellite-map" class="satellite-map-layer" aria-label="Mapa satelital real del terreno"></div>
+
             <div id="map-mode-banner" class="map-mode-banner" hidden>
               <span id="map-mode-text"></span>
               <div style="display:flex;gap:5px;">
@@ -258,7 +297,11 @@
               </div>
             </div>
 
-            <svg id="parcel-svg" viewBox="0 0 680 410" role="img" aria-label="Lienzo CAD/GIS interactivo"></svg>
+            <svg id="parcel-svg" class="parcel-overlay-svg" viewBox="0 0 680 410" role="img" aria-label="Lienzo CAD/GIS interactivo"></svg>
+
+            <div id="map-coords-readout" class="map-coords-readout tabular-nums">
+              Lat -32.9038, Lon -71.2312 · UTM 19S E 291367 / N 6357331
+            </div>
 
             <div class="map-zoom-controls">
               <button id="btn-zoom-in" type="button" class="icon-btn btn-sm" title="Acercar plano" aria-label="Acercar">+</button>
@@ -425,6 +468,14 @@
                   <input id="inp-region" type="text" class="txt-input">
                 </div>
                 <div class="field-group">
+                  <label for="inp-geo-lat">Latitud WGS84 (°)</label>
+                  <input id="inp-geo-lat" type="number" step="0.0001" min="-56" max="-17" class="num-input">
+                </div>
+                <div class="field-group">
+                  <label for="inp-geo-lon">Longitud WGS84 (°)</label>
+                  <input id="inp-geo-lon" type="number" step="0.0001" min="-110" max="-66" class="num-input">
+                </div>
+                <div class="field-group">
                   <label for="inp-utm-e">UTM Este (m · WGS84)</label>
                   <input id="inp-utm-e" type="number" step="1" class="num-input">
                 </div>
@@ -440,8 +491,14 @@
                   </select>
                 </div>
                 <div class="field-group">
-                  <label for="inp-px-scale">Escala Plano (m/u)</label>
+                  <label for="inp-px-scale">Escala Red (m/u)</label>
                   <input id="inp-px-scale" type="number" step="0.01" min="0.01" max="50" class="num-input">
+                </div>
+                <div class="field-group span-full">
+                  <button id="btn-gps-step1" type="button" class="btn btn-sm btn-tonal" style="width:100%;">
+                    <span class="material-symbols-outlined" aria-hidden="true">my_location</span>
+                    <span>Detectar Mi Ubicación por GPS Real y Calcular UTM + Cota</span>
+                  </button>
                 </div>
                 <div class="field-group span-full">
                   <button id="btn-open-cad-step1" type="button" class="btn btn-cad" style="width:100%;">
@@ -1048,6 +1105,7 @@
 
   <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>

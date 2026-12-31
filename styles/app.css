@@ -870,26 +870,180 @@ body[data-active-posture="studio"] .gis-drawer-close {
   margin-right: 4px;
 }
 
+/* Barra Satelital, GPS Real y Buscador de Predios en Chile */
+.geo-search-toolbar {
+  padding: 7px var(--gutter-md);
+  background: var(--surface-low);
+  border-bottom: 1px solid var(--outline-variant);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.geo-search-box-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 230px;
+  min-width: 0;
+}
+
+.geo-search-input {
+  min-height: 31px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.geo-valley-select {
+  flex: 0 1 210px;
+  min-height: 31px;
+  padding: 4px 7px;
+  font-size: 11.8px;
+}
+
+.geo-quick-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.geo-search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 35;
+  background: var(--surface-lowest);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-base);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.geo-result-item {
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--outline-variant);
+  background: transparent;
+  color: var(--on-surface);
+  padding: 7px 10px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  cursor: pointer;
+  display: block;
+}
+
+.geo-result-item:hover {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.map-base-switcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  background: var(--surface-lowest);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  padding: 2px;
+  gap: 2px;
+}
+
+.map-base-btn {
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.map-base-btn[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@container (max-width: 540px) {
+  .geo-valley-select,
+  .geo-quick-btns,
+  .map-base-switcher {
+    width: 100%;
+  }
+  .geo-quick-btns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .map-base-switcher .map-base-btn {
+    flex: 1 1 0;
+    text-align: center;
+  }
+}
+
 .map-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 680 / 390;
-  min-height: 300px;
+  aspect-ratio: 680 / 410;
+  min-height: 315px;
   background: var(--map-bg);
   overflow: hidden;
   user-select: none;
 }
 
-.map-viewport svg {
+.satellite-map-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.parcel-overlay-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  z-index: 4;
+}
+
+.parcel-overlay-svg.is-geo-passthrough {
+  pointer-events: none;
+}
+
+.parcel-overlay-svg.is-geo-passthrough [data-drag-type],
+.parcel-overlay-svg.is-geo-passthrough .parcel-hit-label {
+  pointer-events: auto;
+}
+
+.parcel-overlay-svg.is-tool-active {
+  pointer-events: auto;
+  cursor: crosshair;
   touch-action: none;
+}
+
+.map-coords-readout {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 9;
+  background: rgba(15, 20, 19, 0.82);
+  color: #E5E7EB;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  max-width: calc(100% - 140px);
+  pointer-events: none;
 }
 
 .map-zoom-controls {
   position: absolute;
-  bottom: 10px;
+  bottom: 24px;
   right: 10px;
   z-index: 9;
   display: flex;

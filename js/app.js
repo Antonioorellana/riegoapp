@@ -22,6 +22,17 @@ import {
   formatUf
 } from "./agronomy-indap.js";
 import {
+  CHILE_AGRO_LOCATIONS,
+  latLonToUtm,
+  utmToLatLon,
+  svgPointToLatLon,
+  latLonToSvgPoint,
+  reverseGeocodeChile,
+  fetchRealElevationM,
+  searchChileLocation,
+  createSatelliteMapController
+} from "./geo-map.js";
+import {
   parseCadOrGisFile,
   parseAsciiDxf,
   applyCadToProjectState,
@@ -46,6 +57,7 @@ function loadState() {
       ...parsed,
       viewPosture: safePosture,
       postureSchema: "v2.1",
+      geo: { ...base.geo, ...(parsed.geo || {}) },
       indap: { ...base.indap, ...(parsed.indap || {}) },
       soilParams: { ...base.soilParams, ...(parsed.soilParams || {}) },
       financialClp: { ...base.financialClp, ...(parsed.financialClp || {}) },
@@ -70,6 +82,7 @@ let viewBox = { x: 0, y: 0, w: 680, h: 410 };
 let drawingVertices = []; // Vértices al dibujar un nuevo bloque poligonal en el lienzo
 let pendingParsedCad = null;
 let toastTimer = null;
+let satMapCtrl = null;
 
 function saveState(actionCode, detailText) {
   if (actionCode) {
@@ -157,27 +170,60 @@ function applyViewBox() {
 function renderParcelMap(sim) {
   const svg = document.getElementById("parcel-svg");
   if (!svg) return;
-  applyViewBox();
+
+  const isGeoOverlay = Boolean(satMapCtrl && state.geo?.mapBaseMode !== "cad");
+  const vpEl = document.getElementById("map-viewport");
+  if (isGeoOverlay && vpEl) {
+    const r = vpEl.getBoundingClientRect();
+    const w = Math.max(300, Math.round(r.width));
+    const h = Math.max(220, Math.round(r.height));
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  } else {
+    applyViewBox();
+  }
+
+  svg.classList.toggle("is-geo-passthrough", isGeoOverlay && state.toolMode === "inspect" && !draggingNode);
+  svg.classList.toggle("is-tool-active", state.toolMode !== "inspect" || Boolean(draggingNode));
+
+  const anchorLat = Number(state.geo?.lat) || -32.9038;
+  const anchorLon = Number(state.geo?.lon) || -71.2312;
+  const scaleM = Number(state.pxToMeters) || 0.541;
+
+  const projectPt = (px, py) => {
+    if (!isGeoOverlay) return { x: Number(px), y: Number(py) };
+    const ll = svgPointToLatLon(Number(px), Number(py), anchorLat, anchorLon, scaleM);
+    const cp = satMapCtrl.latLonToContainerPx(ll.lat, ll.lon);
+    return { x: Number(cp.x.toFixed(1)), y: Number(cp.y.toFixed(1)) };
+  };
+
+  const projectPathD = (dStr) => {
+    if (!isGeoOverlay || !dStr) return dStr;
+    return dStr.replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (_, sx, sy) => {
+      const p = projectPt(Number(sx), Number(sy));
+      return `${p.x} ${p.y}`;
+    });
+  };
 
   const isDark = getRenderedScheme() === "dark";
-  const v1 = state.valves.V1;
-  const v2 = state.valves.V2;
-  const pump = state.pumpNode;
+  const v1 = projectPt(state.valves.V1.x, state.valves.V1.y);
+  const v2 = projectPt(state.valves.V2.x, state.valves.V2.y);
+  const pump = projectPt(state.pumpNode.x, state.pumpNode.y);
   const overlay = state.cadOverlay;
 
-  // 1. Curvas de Nivel (importadas del CAD o sintéticas base)
+  // 1. Curvas de Nivel (importadas del CAD, o curvas técnicas en modo Solo CAD)
   let contoursSvg = "";
   if (state.layers.contours) {
     if (overlay?.contours?.length) {
       contoursSvg = overlay.contours
-        .map(
-          (c) => `
-          <path d="${c.path}" fill="none" stroke="var(--map-contour)" stroke-width="1.2" stroke-dasharray="5 3" />
-          ${c.labelPt ? `<text x="${c.labelPt.x + 4}" y="${c.labelPt.y - 3}" fill="var(--map-contour-text)" font-family="Source Code Pro, monospace" font-size="10">${c.elevM} m</text>` : ""}`
-        )
+        .map((c) => {
+          const lp = c.labelPt ? projectPt(c.labelPt.x, c.labelPt.y) : null;
+          return `
+          <path d="${projectPathD(c.path)}" fill="none" stroke="${isGeoOverlay ? "#FDE047" : "var(--map-contour)"}" stroke-opacity="0.75" stroke-width="1.3" stroke-dasharray="5 3" />
+          ${lp ? `<text x="${lp.x + 4}" y="${lp.y - 3}" fill="${isGeoOverlay ? "#FEF08A" : "var(--map-contour-text)"}" font-family="Source Code Pro, monospace" font-size="10">${c.elevM} m</text>` : ""}`;
+        })
         .join("");
-    } else {
-      const zBase = Number(pump.elevM) || 956.8;
+    } else if (!isGeoOverlay) {
+      const zBase = Number(state.pumpNode.elevM) || 956.8;
       contoursSvg = `
         <g class="contours-layer">
           <path d="M -10 80 Q 190 40 390 95 T 690 70" fill="none" stroke="var(--map-contour)" stroke-width="1.3" stroke-dasharray="5 3" />
@@ -196,67 +242,80 @@ function renderParcelMap(sim) {
   let cadRefSvg = "";
   if (state.layers.cadReference && overlay) {
     const refs = (overlay.references || [])
-      .map((r) => `<path d="${r.path}" fill="none" stroke="${isDark ? "#A78BFA" : "#6D28D9"}" stroke-opacity="0.55" stroke-width="1.2" />`)
+      .map((r) => `<path d="${projectPathD(r.path)}" fill="none" stroke="${isGeoOverlay ? "#DDD6FE" : isDark ? "#A78BFA" : "#6D28D9"}" stroke-opacity="0.8" stroke-width="1.4" />`)
       .join("");
     const txts = (overlay.texts || [])
-      .map((t) => `<text x="${t.x}" y="${t.y}" fill="var(--on-surface-variant)" font-family="Source Code Pro, monospace" font-size="9">${t.text.replace(/[<>&]/g, "")}</text>`)
+      .map((t) => {
+        const tp = projectPt(t.x, t.y);
+        return `<text x="${tp.x}" y="${tp.y}" fill="${isGeoOverlay ? "#FFFFFF" : "var(--on-surface-variant)"}" font-family="Source Code Pro, monospace" font-size="9">${t.text.replace(/[<>&]/g, "")}</text>`;
+      })
       .join("");
     cadRefSvg = `<g class="cad-ref-layer">${refs}${txts}</g>`;
   }
 
-  // 3. Bloques de Riego
+  // 3. Bloques de Riego proyectados sobre terreno satelital o lienzo CAD
+  const haloStyle = isGeoOverlay ? 'paint-order="stroke" stroke="rgba(10,15,14,0.88)" stroke-width="3.2" stroke-linejoin="round"' : "";
   const blocksSvg = sim.blocks
     .map((b, i) => {
       const isSelected = state.selectedBlockId === b.id;
       let fill, stroke, textFill;
       if (b.status === "warning") {
-        fill = isDark ? "rgba(180, 83, 9, 0.28)" : "#FEF3C7";
-        stroke = isDark ? "#FBBF24" : "#B45309";
-        textFill = isDark ? "#FEF3C7" : "#78350F";
+        fill = isGeoOverlay ? "rgba(245, 158, 11, 0.34)" : isDark ? "rgba(180, 83, 9, 0.28)" : "#FEF3C7";
+        stroke = isGeoOverlay ? "#FBBF24" : isDark ? "#FBBF24" : "#B45309";
+        textFill = isGeoOverlay ? "#FEF3C7" : isDark ? "#FEF3C7" : "#78350F";
       } else if (i % 2 === 1) {
-        fill = isDark ? "rgba(2, 132, 199, 0.24)" : "#E0F2FE";
-        stroke = isDark ? "#38BDF8" : "#0284C7";
-        textFill = isDark ? "#E0F2FE" : "#075985";
+        fill = isGeoOverlay ? "rgba(14, 165, 233, 0.32)" : isDark ? "rgba(2, 132, 199, 0.24)" : "#E0F2FE";
+        stroke = isGeoOverlay ? "#38BDF8" : isDark ? "#38BDF8" : "#0284C7";
+        textFill = isGeoOverlay ? "#E0F2FE" : isDark ? "#E0F2FE" : "#075985";
       } else {
-        fill = isDark ? "rgba(11, 110, 91, 0.30)" : "#DCFCE7";
-        stroke = isDark ? "#83D6BF" : "#15803D";
-        textFill = isDark ? "#9AEDD5" : "#14532D";
+        fill = isGeoOverlay ? "rgba(16, 185, 129, 0.32)" : isDark ? "rgba(11, 110, 91, 0.30)" : "#DCFCE7";
+        stroke = isGeoOverlay ? "#6EE7B7" : isDark ? "#83D6BF" : "#15803D";
+        textFill = isGeoOverlay ? "#D1FAE5" : isDark ? "#9AEDD5" : "#14532D";
       }
 
       const safeTitle = `${b.name} (${b.status === "warning" ? "Alerta P" : `EU ${b.euPct}%`})`.replace(/[<>&]/g, "");
       const safeSub = `${b.areaHa} ha · ${b.pMinMca} mca · ${b.flowLs} L/s`;
-      const lx = b.labelPos?.x ?? 140;
-      const ly = b.labelPos?.y ?? 140;
+      const screenPts = b.points
+        .trim()
+        .split(/\s+/)
+        .map((pair) => {
+          const [bx, by] = pair.split(",").map(Number);
+          const sp = projectPt(bx, by);
+          return `${sp.x},${sp.y}`;
+        })
+        .join(" ");
+      const lp = projectPt(b.labelPos?.x ?? 140, b.labelPos?.y ?? 140);
 
       return `
         <g class="parcel-group" data-block-id="${b.id}">
           <polygon
             class="parcel-poly"
             data-block-id="${b.id}"
-            points="${b.points}"
+            points="${screenPts}"
             fill="${fill}"
-            fill-opacity="${isSelected ? "0.88" : "0.70"}"
+            fill-opacity="${isSelected ? "0.62" : "0.42"}"
             stroke="${stroke}"
-            stroke-width="${isSelected ? "3.2" : "2.0"}"
+            stroke-width="${isSelected ? "3.4" : "2.2"}"
           />
-          <text x="${lx}" y="${ly}" fill="${textFill}" font-family="Radio Canada Big, sans-serif" font-size="12.5" font-weight="700">${safeTitle}</text>
-          <text x="${lx}" y="${ly + 16}" fill="${textFill}" font-family="Source Code Pro, monospace" font-size="10.5" font-weight="600">${safeSub}</text>
+          <g class="parcel-hit-label" data-block-id="${b.id}" style="cursor:pointer;">
+            <text x="${lp.x}" y="${lp.y}" fill="${textFill}" ${haloStyle} font-family="Radio Canada Big, sans-serif" font-size="12.5" font-weight="700">${safeTitle}</text>
+            <text x="${lp.x}" y="${lp.y + 16}" fill="${textFill}" ${haloStyle} font-family="Source Code Pro, monospace" font-size="10.5" font-weight="600">${safeSub}</text>
+          </g>
         </g>`;
     })
     .join("");
 
-  // 4. Tuberías Terciarias y Matriz (conectadas a los bloques reales + trazos CAD)
+  // 4. Tuberías Terciarias y Matriz
   let tertiariesSvg = "";
   if (state.layers.tertiaries) {
     const cadTerc = (overlay?.tertiaries || [])
-      .map((t) => `<path d="${t.path}" fill="none" stroke="var(--pipe-tertiary)" stroke-width="2.6" stroke-dasharray="6 4" />`)
+      .map((t) => `<path d="${projectPathD(t.path)}" fill="none" stroke="var(--pipe-tertiary)" stroke-width="2.6" stroke-dasharray="6 4" />`)
       .join("");
     const autoTerc = sim.blocks
       .map((b) => {
         const vNode = b.valveId === "V2" ? v2 : v1;
-        const cx = (b.labelPos?.x ?? 200) + 35;
-        const cy = (b.labelPos?.y ?? 160) + 5;
-        return `<line x1="${vNode.x}" y1="${vNode.y}" x2="${cx}" y2="${cy}" stroke="var(--pipe-tertiary)" stroke-width="2.4" stroke-dasharray="6 4" />`;
+        const cp = projectPt((b.labelPos?.x ?? 200) + 35, (b.labelPos?.y ?? 160) + 5);
+        return `<line x1="${vNode.x}" y1="${vNode.y}" x2="${cp.x}" y2="${cp.y}" stroke="var(--pipe-tertiary)" stroke-width="2.6" stroke-dasharray="6 4" />`;
       })
       .join("");
     tertiariesSvg = cadTerc + autoTerc;
@@ -265,53 +324,62 @@ function renderParcelMap(sim) {
   let mainlineSvg = "";
   if (state.layers.mainline) {
     const cadMain = (overlay?.mainlines || [])
-      .map((m) => `<path d="${m.path}" fill="none" stroke="var(--pipe-main)" stroke-width="4.5" stroke-linecap="round" />`)
+      .map((m) => `<path d="${projectPathD(m.path)}" fill="none" stroke="var(--pipe-main)" stroke-width="4.6" stroke-linecap="round" />`)
       .join("");
     mainlineSvg =
       cadMain +
-      `<path d="M ${pump.x} ${pump.y} L ${v2.x} ${v2.y} L ${v1.x} ${v1.y}" fill="none" stroke="var(--pipe-main)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />`;
+      `<path d="M ${pump.x} ${pump.y} L ${v2.x} ${v2.y} L ${v1.x} ${v1.y}" fill="none" stroke="var(--pipe-main)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" />`;
   }
 
+  const fertEnd1 = projectPt(state.pumpNode.x + 85, state.pumpNode.y);
+  const fertEnd2 = projectPt(state.pumpNode.x + 115, state.pumpNode.y - 42);
   const fertSvg =
     state.layers.fertigation && state.fertigationActive
-      ? `<path d="M ${pump.x} ${pump.y} L ${pump.x + 85} ${pump.y} L ${pump.x + 115} ${pump.y - 42}" fill="none" stroke="var(--pipe-fert)" stroke-width="2.8" stroke-linecap="round" />`
+      ? `<path d="M ${pump.x} ${pump.y} L ${fertEnd1.x} ${fertEnd1.y} L ${fertEnd2.x} ${fertEnd2.y}" fill="none" stroke="var(--pipe-fert)" stroke-width="2.8" stroke-linecap="round" />`
       : "";
 
-  // 5. Polígono en proceso de dibujo por el usuario
+  // 5. Polígono en proceso de dibujo por el usuario sobre el satélite o CAD
   let drawingSvg = "";
   if (drawingVertices.length > 0) {
-    const ptsStr = drawingVertices.map((p) => `${p.x},${p.y}`).join(" ");
+    const projDraw = drawingVertices.map((p) => projectPt(p.x, p.y));
+    const ptsStr = projDraw.map((p) => `${p.x},${p.y}`).join(" ");
     drawingSvg = `
-      <polyline points="${ptsStr}" fill="rgba(2, 132, 199, 0.18)" stroke="var(--hydraulic)" stroke-width="2.5" stroke-dasharray="4 2" />
-      ${drawingVertices.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="5" fill="var(--hydraulic)" stroke="#FFF" stroke-width="1.5" />`).join("")}
+      <polyline points="${ptsStr}" fill="rgba(56, 189, 248, 0.28)" stroke="#38BDF8" stroke-width="2.8" stroke-dasharray="4 2" />
+      ${projDraw.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="#0284C7" stroke="#FFF" stroke-width="1.8" />`).join("")}
     `;
   }
 
-  // 6. Estacas Topográficas RTK
+  // 6. Estacas Topográficas / Puntos GPS
   const waypointsSvg = (state.gpsWaypoints || [])
-    .map(
-      (wp) => `
-      <g transform="translate(${wp.x}, ${wp.y})">
-        <circle cx="0" cy="0" r="12" fill="#0E7490" fill-opacity="0.18" stroke="#0E7490" stroke-width="1.3" />
-        <circle cx="0" cy="0" r="4.5" fill="#0E7490" stroke="#FFFFFF" stroke-width="1.5" />
-        <text x="10" y="-7" fill="#0E7490" font-family="Source Code Pro, monospace" font-size="9.5" font-weight="700">${wp.id} (${wp.elevM}m)</text>
-      </g>`
-    )
+    .map((wp) => {
+      const sp = projectPt(wp.x, wp.y);
+      return `
+      <g transform="translate(${sp.x}, ${sp.y})">
+        <circle cx="0" cy="0" r="11" fill="#38BDF8" fill-opacity="0.25" stroke="#38BDF8" stroke-width="1.5" />
+        <circle cx="0" cy="0" r="4.5" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5" />
+        <text x="10" y="-6" fill="${isGeoOverlay ? "#E0F2FE" : "#0E7490"}" ${haloStyle} font-family="Source Code Pro, monospace" font-size="9.5" font-weight="700">${wp.id} (${wp.elevM}m)</text>
+      </g>`;
+    })
     .join("");
 
-  const pillBg = isDark ? "rgba(16, 20, 19, 0.90)" : "rgba(255, 255, 255, 0.93)";
-  const pillStroke = isDark ? "#3E4945" : "#BEC9C4";
-  const pillText = isDark ? "#E0E3E0" : "#181C1B";
+  const pillBg = isDark || isGeoOverlay ? "rgba(16, 20, 19, 0.92)" : "rgba(255, 255, 255, 0.94)";
+  const pillStroke = isDark || isGeoOverlay ? "#3E4945" : "#BEC9C4";
+  const pillText = isDark || isGeoOverlay ? "#E0E3E0" : "#181C1B";
   const anyV2Warn = sim.blocks.some((b) => b.valveId === "V2" && b.status === "warning");
-  const v2Stroke = anyV2Warn ? (isDark ? "#FBBF24" : "#B45309") : "var(--pipe-main)";
+  const v2Stroke = anyV2Warn ? "#FBBF24" : "var(--pipe-main)";
 
-  svg.innerHTML = `
+  const bgGridSvg = isGeoOverlay
+    ? ""
+    : `
     <defs>
       <pattern id="fieldGridUnified" width="34" height="34" patternUnits="userSpaceOnUse">
         <path d="M 34 0 L 0 0 0 34" fill="none" stroke="var(--map-grid)" stroke-width="0.85" />
       </pattern>
     </defs>
-    <rect x="-2000" y="-2000" width="5000" height="5000" fill="url(#fieldGridUnified)" />
+    <rect x="-2000" y="-2000" width="5000" height="5000" fill="url(#fieldGridUnified)" />`;
+
+  svg.innerHTML = `
+    ${bgGridSvg}
     ${contoursSvg}
     ${cadRefSvg}
     ${blocksSvg}
@@ -633,6 +701,28 @@ function renderAll() {
       .join("");
   }
 
+  // Sincronizar Georreferenciación Satelital / GPS / UTM WGS84
+  setInputValIfUnfocused("inp-geo-lat", state.geo.lat);
+  setInputValIfUnfocused("inp-geo-lon", state.geo.lon);
+  const gpsTextEl = document.getElementById("gps-status-text");
+  if (gpsTextEl) {
+    gpsTextEl.textContent =
+      state.geo.gpsSource === "gps-real" && state.geo.gpsAccuracyM
+        ? `GPS Real ±${Math.round(state.geo.gpsAccuracyM)} m · ${state.indap.utmZone}`
+        : `UTM ${state.indap.utmZone || "19S"} · E ${state.indap.utmEastM}`;
+  }
+  const coordsReadout = document.getElementById("map-coords-readout");
+  if (coordsReadout) {
+    coordsReadout.textContent = `Lat ${Number(state.geo.lat).toFixed(4)}, Lon ${Number(state.geo.lon).toFixed(4)} · UTM ${state.indap.utmZone} E ${state.indap.utmEastM} / N ${state.indap.utmNorthM} · Cota ${state.pumpNode.elevM} m`;
+  }
+  const gmapsLink = document.getElementById("link-open-gmaps");
+  if (gmapsLink) {
+    gmapsLink.href = `https://www.google.com/maps/@${state.geo.lat},${state.geo.lon},18z/data=!3m1!1e3`;
+  }
+  document.querySelectorAll(".map-base-btn").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.mapBase === (state.geo.mapBaseMode || "satelite")));
+  });
+
   // Sincronizar TODOS los inputs abiertos (Etapas 1 a 4 en CLP y unidades INDAP)
   setInputValIfUnfocused("inp-farmer-name", state.indap.farmerName);
   setInputValIfUnfocused("inp-farmer-rut", state.indap.farmerRut);
@@ -778,6 +868,13 @@ function renderAll() {
    ========================================================================== */
 
 function clientToSvgCoords(svg, clientX, clientY) {
+  const isGeoOverlay = Boolean(satMapCtrl && state.geo?.mapBaseMode !== "cad");
+  if (isGeoOverlay) {
+    const vp = document.getElementById("map-viewport");
+    const rect = vp.getBoundingClientRect();
+    const ll = satMapCtrl.containerPxToLatLon(clientX - rect.left, clientY - rect.top);
+    return latLonToSvgPoint(ll.lat, ll.lng, state.geo.lat, state.geo.lon, state.pxToMeters);
+  }
   const rect = svg.getBoundingClientRect();
   const nx = (clientX - rect.left) / rect.width;
   const ny = (clientY - rect.top) / rect.height;
@@ -847,13 +944,24 @@ function bindCanvasEvents() {
     }
 
     if (state.toolMode === "gps-capture") {
-      const z = interpolateElevationM(pt.x, pt.y, state.pumpNode.elevM);
-      const wpId = `RTK-0${(state.gpsWaypoints?.length || 0) + 1}`;
-      state.gpsWaypoints.push({ id: wpId, x: pt.x, y: pt.y, elevM: z, accCm: 1.8 });
+      const zFallback = interpolateElevationM(pt.x, pt.y, state.pumpNode.elevM);
+      const wpId = `GPS-0${(state.gpsWaypoints?.length || 0) + 1}`;
+      const newWp = { id: wpId, x: pt.x, y: pt.y, elevM: zFallback, accCm: 350 };
+      state.gpsWaypoints.push(newWp);
       state.toolMode = "inspect";
-      saveState("CAPTURE_RTK", `Estaca ${wpId} en cota ${z} m`);
+      saveState("CAPTURE_GPS_STAKE", `Estaca ${wpId} en cota ${zFallback} m`);
       renderAll();
-      showToast(`Estaca ${wpId} registrada en cota ${z} m`);
+      // Consultar cota DEM real asíncrona en las coordenadas exactas del punto marcado
+      const ll = svgPointToLatLon(pt.x, pt.y, state.geo.lat, state.geo.lon, state.pxToMeters);
+      fetchRealElevationM(ll.lat, ll.lon).then((realZ) => {
+        if (realZ !== null) {
+          newWp.elevM = realZ;
+          saveState();
+          renderAll();
+          showToast(`Estaca ${wpId} actualizada con cota satelital DEM real: ${realZ} m.s.n.m.`);
+        }
+      });
+      showToast(`Estaca ${wpId} registrada sobre el terreno`);
       return;
     }
 
@@ -918,10 +1026,11 @@ function bindCanvasEvents() {
     }
   });
 
-  // Zoom con rueda del mouse en el plano CAD
+  // Zoom con rueda del mouse en el plano CAD (solo cuando está en modo Solo CAD)
   svg.addEventListener(
     "wheel",
     (e) => {
+      if (satMapCtrl && state.geo?.mapBaseMode !== "cad") return;
       e.preventDefault();
       const factor = e.deltaY > 0 ? 1.14 : 0.88;
       const nw = Math.max(140, Math.min(2400, viewBox.w * factor));
@@ -936,6 +1045,10 @@ function bindCanvasEvents() {
   );
 
   document.getElementById("btn-zoom-in").addEventListener("click", () => {
+    if (satMapCtrl && state.geo?.mapBaseMode !== "cad") {
+      satMapCtrl.map.zoomIn();
+      return;
+    }
     viewBox.x += viewBox.w * 0.1;
     viewBox.y += viewBox.h * 0.1;
     viewBox.w *= 0.8;
@@ -944,6 +1057,10 @@ function bindCanvasEvents() {
   });
 
   document.getElementById("btn-zoom-out").addEventListener("click", () => {
+    if (satMapCtrl && state.geo?.mapBaseMode !== "cad") {
+      satMapCtrl.map.zoomOut();
+      return;
+    }
     viewBox.x -= viewBox.w * 0.125;
     viewBox.y -= viewBox.h * 0.125;
     viewBox.w *= 1.25;
@@ -952,6 +1069,10 @@ function bindCanvasEvents() {
   });
 
   document.getElementById("btn-zoom-fit").addEventListener("click", () => {
+    if (satMapCtrl && state.geo?.mapBaseMode !== "cad") {
+      satMapCtrl.flyToPredio(state.geo.lat, state.geo.lon, 17);
+      return;
+    }
     viewBox = { x: 0, y: 0, w: 680, h: 410 };
     applyViewBox();
   });
@@ -1123,15 +1244,50 @@ function bindVariableInputs() {
     });
   };
 
-  // Etapa 1: Predio, Postulante INDAP, UTM WGS84 y Fuente Hídrica
+  // Etapa 1: Predio, Postulante INDAP, Lat/Lon <-> UTM WGS84 Bidireccional y Fuente Hídrica
   bindTxt("inp-farmer-name", (v) => { state.indap.farmerName = v; });
   bindTxt("inp-farmer-rut", (v) => { state.indap.farmerRut = v; });
   bindTxt("inp-comuna", (v) => { state.indap.comuna = v; });
   bindTxt("inp-region", (v) => { state.indap.region = v; });
-  bindNum("inp-utm-e", (v) => { state.indap.utmEastM = Math.round(v); });
-  bindNum("inp-utm-n", (v) => { state.indap.utmNorthM = Math.round(v); });
+
+  bindNum("inp-geo-lat", (v) => {
+    const lat = Math.max(-56, Math.min(84, v));
+    state.geo.lat = Number(lat.toFixed(6));
+    const utm = latLonToUtm(state.geo.lat, state.geo.lon);
+    state.indap.utmEastM = utm.eastingM;
+    state.indap.utmNorthM = utm.northingM;
+    state.indap.utmZone = utm.zoneStr;
+    satMapCtrl?.flyToPredio(state.geo.lat, state.geo.lon, state.geo.zoom || 17);
+  });
+
+  bindNum("inp-geo-lon", (v) => {
+    const lon = Math.max(-180, Math.min(180, v));
+    state.geo.lon = Number(lon.toFixed(6));
+    const utm = latLonToUtm(state.geo.lat, state.geo.lon);
+    state.indap.utmEastM = utm.eastingM;
+    state.indap.utmNorthM = utm.northingM;
+    state.indap.utmZone = utm.zoneStr;
+    satMapCtrl?.flyToPredio(state.geo.lat, state.geo.lon, state.geo.zoom || 17);
+  });
+
+  const syncLatLonFromUtm = () => {
+    const ll = utmToLatLon(state.indap.utmEastM, state.indap.utmNorthM, state.indap.utmZone);
+    state.geo.lat = ll.lat;
+    state.geo.lon = ll.lon;
+    satMapCtrl?.flyToPredio(ll.lat, ll.lon, state.geo.zoom || 17);
+  };
+
+  bindNum("inp-utm-e", (v) => {
+    state.indap.utmEastM = Math.round(v);
+    syncLatLonFromUtm();
+  });
+  bindNum("inp-utm-n", (v) => {
+    state.indap.utmNorthM = Math.round(v);
+    syncLatLonFromUtm();
+  });
   document.getElementById("select-utm-zone").addEventListener("change", (e) => {
     state.indap.utmZone = e.target.value;
+    syncLatLonFromUtm();
     saveState();
     renderAll();
   });
@@ -1450,7 +1606,8 @@ function openQuoteModal() {
         <strong>Proyecto:</strong> ${esc(state.projectName)}<br>
         <strong>Postulante:</strong> ${esc(ind.farmerName)} (RUT: ${esc(ind.farmerRut)})<br>
         <strong>Ubicación:</strong> ${esc(ind.comuna)} · ${esc(ind.region)}<br>
-        <strong>UTM Cabezal (WGS84):</strong> E ${ind.utmEastM} m / N ${ind.utmNorthM} m (Huso ${esc(ind.utmZone)})
+        <strong>UTM Cabezal (WGS84):</strong> E ${ind.utmEastM} m / N ${ind.utmNorthM} m (Huso ${esc(ind.utmZone)})<br>
+        <strong>Geodésicas WGS84:</strong> Lat ${Number(state.geo.lat).toFixed(5)}°, Lon ${Number(state.geo.lon).toFixed(5)}° (${state.geo.gpsSource === "gps-real" ? `GPS Real ±${Math.round(state.geo.gpsAccuracyM || 5)} m` : "Cartografía Satelital"}) — <a href="https://www.google.com/maps/@${state.geo.lat},${state.geo.lon},18z/data=!3m1!1e3" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700;">Ver Terreno en Google Maps ↗</a>
       </div>
       <div>
         <strong>2. Recurso Hídrico, Energía y Método:</strong><br>
@@ -1895,18 +2052,30 @@ function bindShellControls() {
   });
 
   document.getElementById("btn-download-geojson").addEventListener("click", () => {
-    const features = latestSim.blocks.map((b) => ({
-      type: "Feature",
-      properties: { id: b.id, name: b.name, area_ha: b.areaHa, eu_pct: b.euExact, p_min_mca: b.pMinMca, flow_ls: b.flowLs },
-      geometry: {
-        type: "Polygon",
-        coordinates: [b.points.split(/\s+/).map((p) => {
-          const [px, py] = p.split(",").map(Number);
-          return [-71.254 + px * 0.000012, -32.892 - py * 0.000012];
-        })]
-      }
-    }));
-    downloadTextFile("RiegoApp_Sectores.geojson", JSON.stringify({ type: "FeatureCollection", features }, null, 2), "application/geo+json");
+    const features = latestSim.blocks.map((b) => {
+      const ring = b.points.trim().split(/\s+/).map((p) => {
+        const [px, py] = p.split(",").map(Number);
+        const ll = svgPointToLatLon(px, py, state.geo.lat, state.geo.lon, state.pxToMeters);
+        return [Number(ll.lon.toFixed(6)), Number(ll.lat.toFixed(6))];
+      });
+      if (ring.length > 0) ring.push(ring[0]);
+      return {
+        type: "Feature",
+        properties: {
+          id: b.id,
+          name: b.name,
+          comuna: state.indap.comuna,
+          utm_zone: state.indap.utmZone,
+          area_ha: b.areaHa,
+          eu_pct: b.euExact,
+          p_min_mca: b.pMinMca,
+          flow_ls: b.flowLs
+        },
+        geometry: { type: "Polygon", coordinates: [ring] }
+      };
+    });
+    downloadTextFile("RiegoApp_Predio_WGS84.geojson", JSON.stringify({ type: "FeatureCollection", features }, null, 2), "application/geo+json");
+    showToast("GeoJSON georreferenciado en coordenadas reales WGS84 descargado (abre directo en Google Earth / QGIS)");
   });
 
   document.getElementById("btn-export-pdf-top").addEventListener("click", openQuoteModal);
@@ -1931,8 +2100,227 @@ function bindShellControls() {
   });
 }
 
+/* ==========================================================================
+   VISOR SATELITAL REAL, GPS DEL DISPOSITIVO Y BUSCADOR DE PREDIOS EN CHILE
+   ========================================================================== */
+
+function applyNewElevationPreservingSlopes(newPumpElevM) {
+  if (!Number.isFinite(newPumpElevM)) return;
+  const oldPumpZ = Number(state.pumpNode.elevM) || 128;
+  const deltaZ = newPumpElevM - oldPumpZ;
+  state.pumpNode.elevM = Number(newPumpElevM.toFixed(1));
+  state.refElevationM = Number((newPumpElevM + 1.6).toFixed(1));
+  state.blocks.forEach((b) => {
+    b.inletElevM = Number(((Number(b.inletElevM) || oldPumpZ) + deltaZ).toFixed(1));
+  });
+  (state.gpsWaypoints || []).forEach((w) => {
+    w.elevM = Number(((Number(w.elevM) || oldPumpZ) + deltaZ).toFixed(1));
+  });
+}
+
+async function relocatePredioToLatLon({ lat, lon, comuna, region, elevM, source = "manual", accuracyM = null, fly = true, fetchDem = true }) {
+  state.geo.lat = Number(Number(lat).toFixed(6));
+  state.geo.lon = Number(Number(lon).toFixed(6));
+  state.geo.gpsSource = source;
+  state.geo.gpsAccuracyM = accuracyM;
+
+  const utm = latLonToUtm(state.geo.lat, state.geo.lon);
+  state.indap.utmEastM = utm.eastingM;
+  state.indap.utmNorthM = utm.northingM;
+  state.indap.utmZone = utm.zoneStr;
+
+  if (comuna) state.indap.comuna = comuna;
+  if (region) state.indap.region = region;
+  if (Number.isFinite(elevM)) {
+    applyNewElevationPreservingSlopes(elevM);
+  }
+
+  if (fly && satMapCtrl) {
+    satMapCtrl.flyToPredio(state.geo.lat, state.geo.lon, 17);
+  }
+  saveState("RELOCATE_PREDIO_WGS84", `Predio ubicado en ${state.indap.comuna} (UTM ${utm.zoneStr} E ${utm.eastingM} / N ${utm.northingM})`);
+  renderAll();
+
+  if (fetchDem || !comuna) {
+    const [demZ, revPlace] = await Promise.all([
+      fetchDem ? fetchRealElevationM(state.geo.lat, state.geo.lon) : Promise.resolve(null),
+      !comuna ? reverseGeocodeChile(state.geo.lat, state.geo.lon) : Promise.resolve(null)
+    ]);
+    if (revPlace?.comuna) state.indap.comuna = revPlace.comuna;
+    if (revPlace?.region) state.indap.region = revPlace.region;
+    if (demZ !== null) {
+      applyNewElevationPreservingSlopes(demZ);
+    }
+    if (demZ !== null || revPlace) {
+      saveState();
+      renderAll();
+      showToast(
+        `Ubicación actualizada: ${state.indap.comuna} · UTM ${utm.zoneStr} E ${utm.eastingM} / N ${utm.northingM}${demZ !== null ? ` · Cota DEM real ${demZ} m.s.n.m.` : ""}`
+      );
+    }
+  }
+}
+
+function activateRealDeviceGps() {
+  if (!("geolocation" in navigator)) {
+    showToast("Este navegador no dispone de sensor GPS. Usa el buscador de comunas o ingresa coordenadas.");
+    return;
+  }
+  showToast("Consultando ubicación GPS real del dispositivo...");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      satMapCtrl?.setUserGpsPin(latitude, longitude, accuracy);
+      relocatePredioToLatLon({
+        lat: latitude,
+        lon: longitude,
+        source: "gps-real",
+        accuracyM: accuracy,
+        fly: true,
+        fetchDem: true
+      });
+      showToast(`GPS Real detectado (±${Math.round(accuracy)} m) y convertido automáticamente a UTM WGS84`);
+    },
+    (err) => {
+      const reason =
+        err.code === 1
+          ? "Permiso de ubicación denegado en el navegador."
+          : "Señal GPS no disponible en este equipo.";
+      showToast(`${reason} Puedes buscar cualquier comuna/dirección o mover el mapa satelital.`);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+function initSatelliteGeoModule() {
+  // Poblar selector rápido de 20 valles agrícolas de Chile
+  const valleySel = document.getElementById("select-chile-valley");
+  if (valleySel) {
+    valleySel.innerHTML =
+      `<option value="">🇨🇱 Ir a Valle / Comuna Agrícola de Chile...</option>` +
+      CHILE_AGRO_LOCATIONS.map((v, i) => `<option value="${i}">${v.name}</option>`).join("");
+    valleySel.addEventListener("change", () => {
+      const idx = Number(valleySel.value);
+      if (valleySel.value !== "" && CHILE_AGRO_LOCATIONS[idx]) {
+        const loc = CHILE_AGRO_LOCATIONS[idx];
+        relocatePredioToLatLon({
+          lat: loc.lat,
+          lon: loc.lon,
+          comuna: loc.comuna,
+          region: loc.region,
+          elevM: loc.elevM,
+          source: "manual",
+          fly: true,
+          fetchDem: true
+        });
+      }
+    });
+  }
+
+  // Inicializar controlador Leaflet Satelital
+  satMapCtrl = createSatelliteMapController({
+    containerId: "satellite-map",
+    initialLat: state.geo.lat,
+    initialLon: state.geo.lon,
+    initialZoom: state.geo.zoom || 17,
+    onMapMove: () => {
+      renderParcelMap(latestSim);
+    }
+  });
+
+  if (satMapCtrl) {
+    satMapCtrl.setBaseMode(state.geo.mapBaseMode || "satelite");
+  }
+
+  // Cambiar capa de mapa base (Satélite HD / Google Híbrido / Caminos / Solo CAD)
+  document.querySelectorAll(".map-base-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.mapBase;
+      state.geo.mapBaseMode = mode;
+      satMapCtrl?.setBaseMode(mode);
+      saveState();
+      renderAll();
+    });
+  });
+
+  // Botones de GPS real y Fijar Predio en la vista actual
+  document.getElementById("btn-use-my-gps")?.addEventListener("click", activateRealDeviceGps);
+  document.getElementById("btn-gps-locate-top")?.addEventListener("click", activateRealDeviceGps);
+  document.getElementById("btn-gps-step1")?.addEventListener("click", activateRealDeviceGps);
+
+  document.getElementById("btn-anchor-here")?.addEventListener("click", () => {
+    if (!satMapCtrl || state.geo.mapBaseMode === "cad") {
+      showToast("Activa la vista Satélite HD o Google Híbrido para centrar el predio en el terreno visible.");
+      return;
+    }
+    const c = satMapCtrl.getCenter();
+    relocatePredioToLatLon({
+      lat: c.lat,
+      lon: c.lon,
+      source: "manual",
+      fly: false,
+      fetchDem: true
+    });
+    showToast("Red de riego anclada sobre el potrero visible y recalculando cota real + UTM WGS84...");
+  });
+
+  // Buscador de direcciones, comunas y coordenadas en Chile
+  const searchInp = document.getElementById("inp-geo-search");
+  const searchBtn = document.getElementById("btn-geo-search");
+  const resultsBox = document.getElementById("geo-search-results");
+
+  const runSearch = async () => {
+    const q = searchInp.value.trim();
+    if (!q) return;
+    resultsBox.hidden = false;
+    resultsBox.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--on-surface-variant);">Buscando "${q.replace(/[<>&]/g, "")}" en Chile...</div>`;
+    const matches = await searchChileLocation(q);
+    if (!matches.length) {
+      resultsBox.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--warning);">Sin resultados. Prueba con nombre de comuna (ej: Curicó, Ovalle) o Lat,Lon (-34.98, -71.23).</div>`;
+      return;
+    }
+    resultsBox.innerHTML = matches
+      .map(
+        (m, idx) =>
+          `<button type="button" class="geo-result-item" data-geo-idx="${idx}"><strong>${m.comuna.replace(/[<>&]/g, "")}</strong> — <span style="font-size:11.2px;color:var(--on-surface-variant);">${m.displayName.replace(/[<>&]/g, "")}</span></button>`
+      )
+      .join("");
+    resultsBox.querySelectorAll("[data-geo-idx]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const m = matches[Number(b.dataset.geoIdx)];
+        resultsBox.hidden = true;
+        searchInp.value = m.comuna;
+        relocatePredioToLatLon({
+          lat: m.lat,
+          lon: m.lon,
+          comuna: m.comuna,
+          region: m.region,
+          elevM: m.elevM,
+          source: "manual",
+          fly: true,
+          fetchDem: true
+        });
+      });
+    });
+  };
+
+  searchBtn?.addEventListener("click", runSearch);
+  searchInp?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      runSearch();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (resultsBox && !resultsBox.hidden && !e.target.closest(".geo-search-box-wrap")) {
+      resultsBox.hidden = true;
+    }
+  });
+}
+
 populateCatalogSelects();
 updateThemeButtonUI();
+initSatelliteGeoModule();
 bindCanvasEvents();
 bindCadImporterModal();
 bindVariableInputs();

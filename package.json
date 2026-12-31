@@ -1,6 +1,6 @@
 {
   "name": "riegoapp",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "RiegoApp v3.0 — Plataforma de Diseño Agronómico e Hidráulico para Proyectos INDAP Chile en Pesos Chilenos (CLP/UF, Ley 18.450, DWG/DXF y EPANET 2.2)",
   "type": "module",
   "scripts": {

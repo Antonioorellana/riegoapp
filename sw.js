@@ -1,4 +1,4 @@
-const CACHE_NAME = "riegoapp-offline-v5";
+const CACHE_NAME = "riegoapp-offline-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const ASSETS = [
   "./js/project-data.js",
   "./js/hydraulics-engine.js",
   "./js/agronomy-indap.js",
+  "./js/geo-map.js",
   "./js/cad-importer.js",
   "./js/app.js",
   "./manifest.webmanifest"
@@ -29,6 +30,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
